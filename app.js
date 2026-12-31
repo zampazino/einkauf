@@ -78,7 +78,8 @@ const zerlegen = t => {
 
 // Zählt, was abgehakt wird. Ab zwei Käufen gehört der Artikel zu den Empfehlungen
 const OFT = 2;
-const merkname = a => KAT[a.id] ? a.id : einordnen(a.name).art || 'n:' + norm(a.name);
+// Eigene Sorten wie „Tilsiter“ zählen unter ihrem Namen, Angebote für den Artikel, bei Fleisch und Käse ebenfalls unter ihrem Namen
+const merkname = a => KAT[a.id] ? a.id : a.angebot && !['fleisch', 'milch'].includes(a.abt) && einordnen(a.name).art || 'n:' + norm(a.name);
 const zaehleKauf = (id, d) => { const a = artikel(id); if (!a) return; const k = merkname(a), n = ((S.oft ||= {})[k] || 0) + d; if (n > 0) S.oft[k] = n; else delete S.oft[k]; merkeKauf(a, d); };
 // Kaufzeiten je Liste. Angebote zählen für den Artikel, zu dem sie gehören („Bio-Vollmilch“ für Milch)
 const merkeKauf = (a, d) => {
@@ -253,15 +254,15 @@ const GRUPPEN = [[/^TK |Tiefkühl/, 'tk'], [/^(Obst|Gemüse) - /, 'obst'], [/Rie
 const WOERTER = [[/feuerwerk|raketen|wunderkerze|single-shots|(batterie|vulkan|sortiment) "/i, 'sonst', 'fireworks'], [/leuchte|station|lesehilfe|boots|matte\b|boxen\b|dosen-set|aufbewahrung|behälter/i, 'sonst', ''], [/radicchio/i, 'obst', 'um-8a3f86-leafy-green'], [/pastinake|steckrübe|petersilienwurzel/i, 'obst', 'basket'], [/passata|passiert|(gehackte|geschälte|stückige).*tomaten/i, 'vorrat', 'dose-c93a2e-tomato'], [/häppchen/i, 'milch', 'cheese-wedge'], [/antipasti|oliven\b/i, 'milch', 'olive'], [/kirschpaprika|peperoni/i, 'milch', 'hot-pepper'], [/ketchup/i, 'wuerze', 'flasche-c93a2e-tomato'], [/öl\b/i, 'wuerze', 'flasche-8a9a2e-olive'],
   [/nektar|saft\b/i, 'getraenke', 'tetra-f08a2e-tangerine'], [/eistee/i, 'getraenke', 'cup-with-straw'], [/\b(caps|tabs)\b/i, 'haushalt', 'karton-3f6fc6-sparkles'], [/säcke|müllbeutel/i, 'haushalt', 'wastebasket'], [/bürste|fleck/i, 'haushalt', 'sprueh-3c9a8b-bathtub'], [/berliner|krapfen|donut/i, 'brot', 'doughnut'], [/taco|wrap|tortilla(?! chips)/i, 'brot', 'flatbread'], [/salam[ei]/i, 'fleisch', 'block-b23b31-pizza'], [/tempeh/i, 'milch', 'block-8db36b-beans'], [/hummus/i, 'milch', 'becher-4c9a6a-herb'], [/schmelz\b/i, 'fruehstueck', 'glas-c98a2b-peanuts'],
   [/krunchy|crunchy|kleie/i, 'fruehstueck', 'beutel-c9a05a-bowl-with-spoon'], [/instant-kaffee/i, 'fruehstueck', 'glas-6b432c-chestnut'], [/tee\b(?!-)/i, '', 'karton-5e9e5a-teapot'], [/knäcke/i, 'brot', 'karton-c98a2b-bread'], [/mandel.*drink|hafer.*drink|soja.*drink/i, 'milch', 'tetra-d8b47a-sheaf-of-rice'],
-  [/pulled|braten|filet|roulade|gulasch|kasse?ler|steak|kotelett|nacken|fondueschale/i, 'fleisch', 'cut-of-meat'], [/raclette-platte/i, 'fleisch', 'cut-of-meat'], [/chicken burger/i, 'fleisch', 'hamburger'], [/hähnchen|puten|chicken/i, 'fleisch', 'poultry-leg'], [/spritz\b|amaretto|mix-getränk|hugo\b|secco/i, 'getraenke', 'cocktail-glass'], [/chardonnay|merlot|pinot|riesling|rosé?\b|rouge|sauvignon|primitivo/i, 'getraenke', 'wine-glass'], [/\bshot\b/i, 'getraenke', 'flasche-f0c23c-lemon'],
+  [/lachs-?(braten|fleisch)|(kasseler|kassler|lamm|schweine)-?\s?lachs/i, 'fleisch', 'meat-on-bone'], [/pulled|braten|filet|roulade|gulasch|kasse?ler|steak|kotelett|nacken|fondueschale/i, 'fleisch', 'cut-of-meat'], [/raclette-platte/i, 'fleisch', 'cut-of-meat'], [/chicken burger/i, 'fleisch', 'hamburger'], [/hähnchen|puten|chicken/i, 'fleisch', 'poultry-leg'], [/spritz\b|amaretto|mix-getränk|hugo\b|secco/i, 'getraenke', 'cocktail-glass'], [/chardonnay|merlot|pinot|riesling|rosé?\b|rouge|sauvignon|primitivo/i, 'getraenke', 'wine-glass'], [/\bshot\b/i, 'getraenke', 'flasche-f0c23c-lemon'],
   [/gurkinis/i, 'vorrat', 'glas-7fa85a-cucumber'], [/thunfisch/i, 'vorrat', 'dose-3f86c6-fish'], [/fusilli|penne|maccheroni|linguine|spaghett|tagliatelle|farfalle/i, 'vorrat', 'karton-d1a11e-spaghetti'], [/kokosmilch/i, 'vorrat', 'dose-5aa17f-coconut'], [/cashew|mandeln|nusskern|walnu/i, 'suess', 'peanuts'],
   [/knabber(?!.*kabanos)|erdnu[sß]|pretzel|cracker/i, 'suess', 'karton-c98a2b-pretzel'], [/chips|nachos|pom-bär|snack-spez/i, 'suess', 'beutel-d9552e-potato'], [/riegel|bueno|milk (jumbo|friends)|m&m/i, 'suess', 'chocolate-bar'], [/keks|biscott/i, 'suess', 'cookie'], [/gummi/i, 'suess', 'candy'], [/kabanos/i, 'fleisch', 'hot-dog'], [/pizza(?!teig)|piccolinis/i, '', 'pizza'],
   [/(müller|butter)milch|ayran|kefir/i, 'milch', 'becher-3f86c6-glass-of-milk'], [/froop|große bauer|monte|cremig & quark/i, 'milch', 'becher-8e6bbf-strawberry'], [/käse|babybel|buko/i, '', 'cheese-wedge'], [/butter/i, 'milch', 'butter'], [/skyr/i, 'milch', 'becher-3f86c6-glass-of-milk'], [/coca-cola|fanta/i, 'getraenke', 'cup-with-straw'], [/handschuh/i, 'haushalt', 'gloves'], [/baguette/i, '', 'baguette-bread'], [/bio-obst/i, '', 'beutel-5b8fd6-blueberries']];
 const LEICHT = {fleisch: 'cut-of-meat', milch: 'cheese-wedge', brot: 'bread', suess: 'cookie', getraenke: 'cup-with-straw', obst: 'basket', vorrat: 'steaming-bowl', wuerze: 'herb', fruehstueck: 'bowl-with-spoon', tk: 'snowflake'};
 const sortiert = new Map();
 const einsortieren = x => {
-  if (x.w) return x.s ? {abt: x.w, sym: x.s} : {...einordnen(x.n), abt: x.w};
-  const k = [x.n, x.t, !!x.b].join('|'); if (sortiert.has(k)) return sortiert.get(k);
+  const k = [x.n, x.t, !!x.b, x.w, x.s].join('|'); if (sortiert.has(k)) return sortiert.get(k);
+  if (x.w) { const e = einordnen(x.n), w = WOERTER.find(y => y[0].test(x.n)), r = {abt: x.w, sym: w && w[1] === x.w && w[2] || x.s || e.sym || LEICHT[x.w], art: e.art}; sortiert.set(k, r); return r; }
   // Obst mit Markennamen ist bei Ebl Tiefkühlware, frisches steht dort ohne Marke
   const e = einordnen(x.n), art = e.art, w = WOERTER.find(y => y[0].test(x.n)), g = !w && x.m === 'ebl' && x.b && e.abt === 'obst' && !x.t ? 'tk' : GRUPPEN.find(y => y[0].test(x.t || ''))?.[1];
   // Der Name schlägt eine unpassende Gruppe, etwa Butter unter „Waschmittel“
@@ -278,25 +279,35 @@ const quelle = () => [...(typeof ABRUF === 'undefined' ? [] : ABRUF.liste), ...(
 const spaeter = x => x.ab > sonntag();
 const gueltig = () => quelle().filter(x => spaeter(x) === (woche === 'danach')).map(x => ({...x, id: angebotId(x), name: x.n, ...einsortieren(x)}));
 // Empfohlen: Grundnahrungsmittel und Dinge des täglichen Bedarfs. [Abteilung, Muster, gemeinsamer Name für gleich teure Sorten]
-const BASIS = [['obst', /./], ['brot', /brot|\bwraps?\b|brötchen|baguette|toast|ciabatta|flabatta|semmel/i], ['fleisch', /hack(fleisch|\b)|(hähnchen|puten|hühner)-?\s?(brust|innen|filet|schenkel|keule|unterkeule|oberkeule|geschnetz|schnitzel)|gulasch|schnitzel|geschnetzeltes|kochschinken|lachs|forelle|kabeljau|fischfilet|suppenfleisch|aufschnitt|schinken|salam[ei]|wiener|lyoner|mortadella/i],
-  ['milch', /(voll|weide|h-|land|heu|alpen|butter|frisch)-?milch|\bmilch\b|butter\b|jogh?urt|skyr|quark\b|sahne|schmand|crème fra|frischkäse|hüttenkäse|buko|philadelphia|gouda|emmentaler|edamer|butterkäse|bergkäse|landkäse|schnittkäse|käsescheiben|reibekäse|mozzarella|\bfeta|hirtenkäse|parmesan|grana padano|(hafer|soja|mandel).*drink|tofu|oliven\b/i], ['milch', /tempeh/i, 'Tempeh'], ['milch', /hummus/i, 'Hummus'],
-  ['fruehstueck', /haferflocken|kleie|müsli|kaffee|honig\b|tee\b|marmelade|konfitüre|cornflakes|krönung|prodomo|lavazza/i], ['fruehstueck', /instant-kaffee/i, 'Instant-Kaffee'],
-  ['vorrat', /nudeln|pasta\b|spaghett|fusilli|penne|ma[ck]+aroni|maccheroni|linguine|farfalle|rigatoni|tagliatelle|barilla/i, 'Nudeln'], ['vorrat', /reis\b|passata|passierte|tomaten|linsen|bohnen|kichererbsen|erbsen|\bmais|gemüsemais|couscous|bulgur|thunfisch|kokosmilch|polenta|gurk(en|inis)|cornichons|oliven\b|sauerkraut|pesto/i],
-  ['wuerze', /(oliven|raps|sonnenblumen|brat)-?öl|essig|senf\b|tomatenmark|brühe|\bsalz\b|pfeffer\b|ketchup|sojaso(ß|ss)e|sojasauce|pesto|gewürz|paprikapulver|oregano|curry|zimt/i], ['suess', /(?<!erd|muskat)nüsse|nusskern|mandel|cashew|walnu|haselnu/i], ['backen', /nüsse|mandel|mehl|zucker|hefe|backpulver|stärke|natron/i], ['tk', /spinat|gemüse|erbsen|beeren|brokkoli|bohnen|obst|lachs|fischfilet|fischstäbchen/i],
-  ['getraenke', /kiste.*mineralwasser/i, 'Kiste Mineralwasser'], ['getraenke', /mineralwasser/i, 'Mineralwasser'], ['getraenke', /(apfel|orangen|direkt|trauben)-?saft/i]];
-const NICHT = /schoko|choco|kakao|vanille|kuchen|keks|chips|snack|riegel|crunch|raclette(?!-kartoffel|«)|fondue|platte|pizza|burger|pudding|dessert|frucht|pfirsich|cordon|paniert|mayo|spätzle|gnocchi|\beier|\bei\b|(kräuter|salz|knoblauch|erdnuss)-?butter|meggle|müllermilch|milch(reis|shake|schnitte)|eiskaffee|cappuccino|räucher|graved|bbq mini|salat-?(kit|bowl|mix)|fertig|(?<!sonnen)blume(?!nkohl)|strauß|gesalzen|geröstete? (nüsse|mandel|cashew)|orchidee|kalanchoe|\btopf|tulpe|\brosen\b|pflanze|smoothie/i;
+const BASIS = [['obst', /äpfel|(?<!granat)apfel|banane|birne|orange|mandarine|clementine|zitrone|traube|erdbeer|heidelbeer|himbeer|kiwi|avocado|tomate|gurke|(?<!kirsch)paprika|karotte|möhre|kartoffel|zwiebel|lauch|porree|knoblauch|(kopf|eisberg|römer|feld|romana)-?salat|romana|br[oc]+k?[ck]*oli|blumenkohl|zucchini|champignon|spinat|kohlrabi|suppengrün/i],
+  ['brot', /brot|brötchen|toast|baguette|semmel/i], ['fleisch', /hackfleisch|(hähnchen|puten|geflügel)-?\s?(brust|innen)-?filet|schweine-?schnitzel|gulasch\b|kochschinken|wiener(?! art)|salam[ei]|aufschnitt|(?<!schwein[- ])lachsfilet|räucherlachs|bio-lachs/i],
+  ['milch', /(voll|weide|h-|land|heu|alpen|butter|frisch)-?milch|\bmilch\b|butter\b|kerrygold(?!.*(cheddar|käse))|jogh?urt|skyr|quark\b|sahne|schmand|crème fra|frischkäse|hüttenkäse|buko|philadelphia|gouda|emmentaler|edamer|butterkäse|schnittkäse|käsescheiben|reibekäse|mozzarella|zottarella|\bfeta|hirtenkäse|parmesan|grana padano|hafer.*drink/i],
+  ['fruehstueck', /haferflocken|müsli|kaffee|honig\b|(schwarz|grün|kräuter|früchte|pfefferminz|kamillen)-?(er )?tee\b|marmelade|konfitüre|cornflakes|krönung|prodomo|lavazza/i],
+  ['vorrat', /nudeln|pasta\b|spaghett|fusilli|penne|ma[ck]+aroni|maccheroni|linguine|farfalle|rigatoni|tagliatelle|barilla/i, 'Nudeln'], ['vorrat', /reis\b|passata|passierte|tomaten|linsen|kidney|bohnen|kichererbsen|(gold|gemüse|zucker|dosen)mais|thunfisch|(gewürz|essig)gurken|pesto|brühe|bouillon/i],
+  ['wuerze', /(oliven|raps|sonnenblumen)-?öl|essig|senf\b|tomatenmark|brühe|bouillon|\bsalz\b|pfeffer\b|ketchup|pesto/i], ['backen', /mehl|zucker|hefe|backpulver|haselnüsse|mandeln/i], ['tk', /spinat|gemüse|erbsen|beeren|brokkoli|fischstäbchen/i],
+  ['getraenke', /kiste.*mineralwasser/i, 'Kiste Mineralwasser'], ['getraenke', /mineralwasser/i, 'Mineralwasser'], ['getraenke', /(apfel|orangen)-?saft/i]];
+// Besonderes und Zubereitetes empfiehlt die App erst, wenn ihr es selbst kauft
+const NICHT = /schoko|choco|kakao|vanille|kuchen|keks|chips|snack|riegel|crunch|raclette(?!-kartoffel|«)|fondue|platte|pizza|burger|pudding|dessert|frucht|pfirsich|cordon|paniert|nuggets|mayo|spätzle|gnocchi|\beier|\bei\b|(kräuter|salz|knoblauch|erdnuss)-?butter|knoblauch(salami|brot|baguette)|meggle|block house|müllermilch|milch(reis|shake|schnitte)|eiskaffee|cappuccino|instant|graved|bbq mini|salat-?(kit|bowl|mix)|fertig|suppe\b|eintopf|ramen|pasta pot|frischkäsecreme|ziegen|schafs?(käse|milch)|kalbs|lamm|strohschwein|wagyu|iberico|trüffel|vegan|veggie|pflanzlich|(?<!sonnen)blume(?!nkohl)|strauß|orchidee|kalanchoe|\btopf|tulpe|\brosen\b|pflanze|smoothie/i;
 const BEDARF = [0, /seife|dusch|shampoo|spülung|zahn(pasta|creme|bürste|seide)|mundspül|\bdeo|rasier|(hand|körper|gesichts)-?creme|bodylotion|sonnen(creme|milch)|watte|binden\b|tampons|slipeinlagen|pflaster|windeln|pampers|feucht(tücher|es)|taschentücher|toilettenpapier|klopapier|küchen(rolle|tücher|papier)|haushaltstücher|waschmittel|waschpulver|weichspüler|spülmittel|klarspüler|spülmaschine|geschirr|\b(tabs|caps|pods)\b|reiniger|schwämme|schwammtücher|müllbeutel|säcke|alufolie|frischhaltefolie|gefrierbeutel|backpapier|batterien\b|glühbirne|leuchtmittel|led-lampe|filtertüten|servietten|entkalker|colgate|elmex|zewa|tempo\b|persil|ariel|somat|finish|pril\b|fairy|lenor/i];
 const KEIN_BEDARF = /gallseife|fleck|parfüm|parfum|make-?up|spender|halter|handtuch|geschirrset|-set\b/i;
 const EI = /\beier|\bei\b|spätzle|mayo/i, ALKOHOL = /wein|bier|pils|radler|sekt|champagner|prosecco|secco|spritz|likör|\brum\b|\bgin\b|wodka|vodka|whisk|schnaps|amaretto|hugo|merlot|chardonnay|pinot|riesling|mix-getränk/i;
-// Gelernt: gleicher Katalogartikel oder gleicher Name wie etwas, das schon zweimal abgehakt wurde
+// Gelernt: etwas, das schon zweimal abgehakt wurde. Bei Fleisch und Käse muss auch der Name passen, sonst zöge „Käse“ jede Spezialität nach
+const passt = (k, x, n) => {
+  if (k.startsWith('n:')) return k.length > 5 && (n.includes(k.slice(2)) || n.includes(stamm(k.slice(2))));
+  if (k !== x.art) return false;
+  const a = KAT[k]; return !['fleisch', 'milch'].includes(x.abt) || [a.name, ...(a.auch || [])].some(y => n.includes(stamm(norm(y))));
+};
 const gelernt = (x, w) => {
   if (x.abt === 'suess' || EI.test(w) || x.abt === 'getraenke' && ALKOHOL.test(w)) return false;
-  const n = norm(w), art = x.art;
-  return Object.entries(S.oft || {}).some(([k, z]) => z >= OFT && (k.startsWith('n:') ? k.length > 5 && n.includes(k.slice(2)) : k === art && (!NICHT.test(w) || NICHT.test(KAT[k]?.name || ''))));
+  const n = norm(w);
+  return Object.entries(S.oft || {}).some(([k, z]) => z >= OFT && passt(k, x, n) && (k.startsWith('n:') || !NICHT.test(w) || NICHT.test(KAT[k].name)));
 };
+// Abgewählt: ein einzelner Name („n:…“) oder eine ganze Art (Artikel des Katalogs)
+const abgewaehlt = x => !!S.nie && (!!S.nie['n:' + norm(x.n)] || !!x.art && !!S.nie[x.art]);
 const basis = x => {
+  if (abgewaehlt(x)) return false;
   const w = `${x.b || ''} ${x.n}${/Tee/.test(x.t || '') ? ' Tee' : ''}`;
-  if (['drogerie', 'haushalt'].includes(x.abt) ? BEDARF[1].test(w) && !KEIN_BEDARF.test(w) : false) return BEDARF;
+  if (['drogerie', 'haushalt'].includes(x.abt) && BEDARF[1].test(w) && !KEIN_BEDARF.test(w)) return BEDARF;
   const y = NICHT.test(w) ? null : BASIS.filter(y => y[0] === x.abt && y[1].test(w)).sort((a, b) => !!b[2] - !!a[2])[0];
   return y || gelernt(x, w) && [0, 0];
 };
@@ -322,7 +333,9 @@ const zeigeAngebote = () => {
   $('#sprung2').innerHTML = teile.map(([i]) => `<button data-r="${i}">${esc(ABT[i].name)}</button>`).join('');
   const holen = markt === 'alle' || markt === 'rewe' ? HOLEN : '';
   $('#tafel').innerHTML = teile.length ? `<div class="zeit"><span>${da.map(i => { const l = g.filter(x => x.m === i), ab = l.map(x => x.ab).sort()[0]; return `${MAERKTE[i].name} ${woche === 'danach' ? `ab ${tag(ab)}` : `bis ${tag(l.map(x => x.bis).sort().at(-1))}`}`; }).join(', ')}</span>${holen}</div>`
+    + (nurBasis() ? '<p class="tipp">Lange drücken blendet eine Empfehlung dauerhaft aus.</p>' : '')
     + teile.map(([i, h]) => `<section id="o-${i}"><h2>${esc(ABT[i].name)}</h2>${h.map(zeile).join('')}</section>`).join('')
+    + (nurBasis() && Object.keys(S.nie || {}).length ? '<button type="button" id="nieliste">Ausgeblendete Empfehlungen</button>' : '')
     : alles.length ? `<div class="leer"><h2>Keine Empfehlungen</h2><p>Unter den aktuellen Angeboten ist hier nichts für den täglichen Bedarf.</p>${holen}</div>`
     : `<div class="leer"><h2>Gerade keine Angebote</h2><p>${markt === 'rewe' ? 'Öffne deine Rewe-Angebotsseite in Safari, starte den Kurzbefehl und füge das Ergebnis hier ein.' : 'Neue Angebote erscheinen hier, sobald der Markt sie veröffentlicht.'}</p>${holen}</div>`;
   markiere();
@@ -339,6 +352,27 @@ const angebotTippen = id => {
   sichern(); zaehle(); const alt = document.querySelector(`#tafel [data-a="${id}"]`), f = document.activeElement === alt; alt.outerHTML = zeile(x); if (f) document.querySelector(`#tafel [data-a="${id}"]`).focus({preventScroll: true});
 };
 $('#tafel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) angebotTippen(b.dataset.a); });
+// Langes Drücken auf eine Empfehlung: künftig ausblenden
+let nieX = null, nieUhr = 0, nieStart = null, nieLang = false;
+const nieFragen = id => {
+  nieX = sichtbar().find(y => y.id === id); if (!nieX || !nurBasis()) return;
+  const a = KAT[nieX.art]; $('#dn-name').textContent = nieX.n;
+  $('#dn-nur').hidden = !!nieX.sorten; $('#dn-art').hidden = !a || !nieX.sorten && norm(a.name) === norm(nieX.n); $('#dn-art').textContent = a ? `${a.name} gar nicht mehr empfehlen` : '';
+  $('#d-nie').showModal();
+};
+const nieSetzen = (k, name) => { (S.nie ||= {})[k] = name; sichern(); $('#d-nie').close(); zeigeAngebote(); melde(`${name} wird nicht mehr empfohlen`, 'Rückgängig', () => { delete S.nie[k]; sichern(); zeigeAngebote(); }); };
+$('#dn-nur').onclick = () => nieSetzen('n:' + norm(nieX.n), nieX.n);
+$('#dn-art').onclick = () => nieSetzen(nieX.art, KAT[nieX.art].name);
+const zeigeNie = () => { const l = Object.entries(S.nie || {}).sort((a, b) => a[1].localeCompare(b[1], 'de')); $('#dw-liste').innerHTML = l.map(([k, n]) => `<li><span>${esc(n)}</span><button type="button" data-k="${esc(k)}">Wieder zeigen</button></li>`).join('') || '<li>Nichts ausgeblendet</li>'; };
+$('#dw-liste').addEventListener('click', e => { const k = e.target.dataset.k; if (k) { delete S.nie[k]; sichern(); zeigeNie(); } });
+$('#d-wieder').addEventListener('close', () => { if (ansicht === 'angebote') zeigeAngebote(); });
+$('#tafel').addEventListener('click', e => { if (e.target.id === 'nieliste') { zeigeNie(); $('#d-wieder').showModal(); } });
+$('#tafel').addEventListener('pointerdown', e => { nieLang = false; clearTimeout(nieUhr); const b = e.target.closest('[data-a]'); if (!b || !nurBasis()) return; nieStart = [e.clientX, e.clientY]; nieUhr = setTimeout(() => { nieLang = true; navigator.vibrate?.(12); nieFragen(b.dataset.a); }, 480); });
+$('#tafel').addEventListener('pointermove', e => { if (nieStart && Math.hypot(e.clientX - nieStart[0], e.clientY - nieStart[1]) > 8) clearTimeout(nieUhr); });
+for (const x of ['pointerup', 'pointercancel', 'pointerleave']) $('#tafel').addEventListener(x, () => clearTimeout(nieUhr));
+$('#tafel').addEventListener('contextmenu', e => { if (e.target.closest('[data-a]') && nurBasis()) e.preventDefault(); });
+document.addEventListener('pointerdown', () => { if (nieLang && $('#d-nie').open) nieLang = false; }, true);
+document.addEventListener('click', e => { if (nieLang) { nieLang = false; e.stopPropagation(); e.preventDefault(); } }, true);
 $('#maerkte').addEventListener('click', e => { const m = e.target.dataset.m; if (m) { markt = m; zeigeAngebote(); scrollTo(0, 0); } });
 $('#auswahl').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (b) { S.tipps = +b.dataset.e; sichern(); zeigeAngebote(); scrollTo(0, 0); } });
 $('#wochen').addEventListener('click', e => { const w = e.target.dataset.w; if (w) { woche = w; zeigeAngebote(); scrollTo(0, 0); } });

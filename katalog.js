@@ -448,7 +448,7 @@ const SORTEN = [
   ["bratwuerste","fleisch","hot-dog","Nürnberger|Nürnberger Rostbratwürste|Fränkische Bratwürste|Thüringer|Grillwürste|Merguez|Bratwurstgehäck|Currywurst|Krakauer|Käsekrainer"],
   ["wiener","fleisch","hot-dog","Bockwurst|Knacker|Rindswürste|Geflügelwiener|Regensburger|Debreziner|Saitenwürste"],
   ["wurst","fleisch","block-d2553f-meat-on-bone","Lyoner|Gelbwurst|Stadtwurst|Fleischwurst|Bierschinken|Mortadella|Leberkäse|Leberkäs|Presssack|Pressack|Blutwurst|Sülze|Jagdwurst|Schinkenwurst|Geflügelwurst|Putenaufschnitt|Weißwurst|Weißwürste|Vegane Wurst|Corned Beef|Roastbeef|Bierwurst|Fleischkäse"],
-  ["salami","fleisch","block-b23b31-pizza","Chorizo|Cabanossi|Kabanos|Landjäger|Pfefferbeißer|Mettwurst|Teewurst|Peperoniwurst|Edelsalami|Putensalami|Cervelatwurst|Ahle Wurst|Sucuk|Fuet"],
+  ["salami","fleisch","block-b23b31-pizza","Salame|Chorizo|Cabanossi|Kabanos|Landjäger|Pfefferbeißer|Mettwurst|Teewurst|Peperoniwurst|Edelsalami|Putensalami|Cervelatwurst|Ahle Wurst|Sucuk|Fuet"],
   ["schinken","fleisch","bacon","Schwarzwälder Schinken|Serrano|Serranoschinken|Parmaschinken|Prosciutto|Rohschinken|Lachsschinken|Bresaola|Nussschinken|Putenschinken"],
   ["speck","fleisch","bacon","Schinkenwürfel|Speckwürfel|Frühstücksspeck|Pancetta|Guanciale|Bauchspeck"],
   ["leberwurst","fleisch","glas-b9785a-pig-nose","Leberpastete|Zwiebelmettwurst"],
