@@ -13,7 +13,7 @@ const heute = new Date(new Date().toLocaleDateString('sv-SE', {timeZone: 'Europe
 const montag = plus(heute, -((heute.getUTCDay() + 6) % 7));
 const woche = mo => { const d = plus(mo, 3), j = d.getUTCFullYear(); return {kw: String(Math.ceil(((d - Date.UTC(j, 0, 1)) / 864e5 + 1) / 7)).padStart(2, '0'), jahr: String(j).slice(2)}; };
 
-const titel = s => s.toLowerCase().replace(/(^|[\s\-/’'.&(])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/([’'])(\p{Lu})(?=\s|$)/gu, (_, a, b) => a + b.toLowerCase()).replace(/ \/ /g, ', ');
+const titel = s => s.toLowerCase().replace(/(^|[\s\-/’'.&(])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/([’'])(\p{Lu})(?=\s|$)/gu, (_, a, b) => a + b.toLowerCase()).replace(/ \/ /g, ', ').replace(/(?<!\p{L})\p{L}[bcdfghj-np-tvwxz]{1,3}(?!\p{L})/gu, w => w.toUpperCase());
 // „je 2 x 75 g = 150- bzw. 2 x 125 g = 250-g-Packung“ wird „150 bzw. 250 g“, „je 6 x 0,75 l = 4,5-l-Flasche“ wird „6 x 0,75 l“
 const menge = s => s.replace(/^je\s+/, '').replace(/(\d+ x [\d,]+ l) = [\d,]+-l-[\wäöüß]+/g, '$1').replace(/\d+ x [\d,]+ (?:k?g|m?l) = /g, '').replace(/-(k?g|m?l)-[\wäöüß]+/g, ' $1').replace(/(\d)-(?=[\s,])/g, '$1').trim();
 const aldiWoche = async (mo, endungen) => {
@@ -30,7 +30,8 @@ const aldiWoche = async (mo, endungen) => {
       const [t, m] = (String(p.customLabel1 || '').match(/^(\d+)\.(\d+)\./) || []).slice(1).map(Number);
       let ab = mo; if (t) for (let i = -7; i < 7; i++) { const d = plus(mo, i); if (d.getUTCDate() === t && d.getUTCMonth() + 1 === m) ab = d; }
       const neu = zahl(p.discountedPrice || p.price), alt = p.discountedPrice ? zahl(p.price) : 0;
-      liste.set(p.webshopIdentifier || p.title + neu, {m: 'aldi', n: p.title.replace(/®/g, '').trim(), ...(p.brand && !p.title.toLowerCase().includes(p.brand.toLowerCase()) ? {b: titel(p.brand)} : {}), g: menge(String(p.customLabel2 || p.customLabel8 || '')), p: neu, ...(alt > neu ? {a: alt} : {}), t: p.productType || '', ab: iso(ab), bis: iso(plus(mo, 5))});
+      if (!p.customLabel2) console.log('ohne Menge:', p.title, neu, p.description, p.customLabel8, p.customLabel9);
+      liste.set(p.webshopIdentifier || p.title + neu, {m: 'aldi', n: p.title.replace(/®/g, '').trim(), ...(p.brand && !p.title.toLowerCase().includes(p.brand.toLowerCase()) ? {b: titel(p.brand)} : {}), g: menge(String(p.customLabel2 || (/^je (Stück|Paar|kg|Bund|Kiste)/.test(p.customLabel8) ? p.customLabel8 : /^kg-Preis/.test(p.customLabel9 || '') && zahl(p.customLabel9.match(/[\d.,]+/)?.[0]) === neu ? '1 kg' : ''))), p: neu, ...(alt > neu ? {a: alt} : {}), t: p.productType || '', ab: iso(ab), bis: iso(plus(mo, 5))});
     }
   }
   console.log(`Aldi KW ${kw}: ${liste.size}`);

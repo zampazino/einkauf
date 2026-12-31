@@ -1,0 +1,6 @@
+{
+  "name": "Einkaufsliste", "short_name": "Einkauf", "lang": "de",
+  "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#3E1A48", "theme_color": "#3E1A48",
+  "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}, {"src": "icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]
+}

@@ -1,0 +1,487 @@
+'use strict';
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => s.toLowerCase().replace(/\u00AD/g, '').replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const HAKEN = '<span class="h"><svg viewBox="0 0 24 24" class="z"><path d="m5 13 4.5 4.5L19 7.5"/></svg></span>';
+
+/* ---------- Speicher ---------- */
+const SCHLUESSEL = 'einkauf-1';
+const probe = () => {
+  const p = (m = '', z = '') => ({an: 1, m, z});
+  const g = tage => ({an: 0, m: '', z: '', g: Date.now() - tage * 864e5});
+  return {
+    probe: 1, akt: 'markt', ordnung: null, eigene: {}, abt: {},
+    listen: [{id: 'markt', name: 'Supermarkt'}, {id: 'drogerie', name: 'Drogerie'}, {id: 'baumarkt', name: 'Baumarkt'}],
+    posten: {
+      markt: {'bananen': p(), 'tomaten': p('500 g'), 'gurke': p(), 'zitronen': p('2'), 'brot': p('', 'geschnitten'), 'milch': p('2 l', 'laktosefrei'), 'eier': p('10'), 'joghurt': p('4'),
+        'kaffee': p(), 'spaghetti': p('2 Packungen'), 'olivenoel': p(), 'mineralwasser': p('1 Kiste'), 'pizza': p('3'), 'toilettenpapier': p(),
+        'aepfel': g(3), 'butter': g(3), 'kartoffeln': g(3), 'kaese': g(5), 'reis': g(5), 'karotten': g(6)},
+      drogerie: {'zahnpasta': p('2'), 'geschirrspueltabs': p()}, baumarkt: {}
+    }
+  };
+};
+let S, speicherGeht = true;
+// Auf der eigenen Adresse beginnt die App leer, die Beispiele gibt es nur in der Vorschau
+const leer = () => ({akt: 'markt', ordnung: null, eigene: {}, abt: {}, listen: [{id: 'markt', name: 'Supermarkt'}, {id: 'drogerie', name: 'Drogerie'}, {id: 'baumarkt', name: 'Baumarkt'}], posten: {}});
+const laden = () => { try { const t = localStorage.getItem(SCHLUESSEL); if (t) return JSON.parse(t); } catch { speicherGeht = false; } return location.hostname.endsWith('github.io') ? leer() : probe(); };
+const sichern = () => { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(S)); } catch { speicherGeht = false; } };
+S = laden(); S.bild ||= {};
+if (S.angebote?.rewe && !Array.isArray(S.angebote.rewe)) S.angebote.rewe = [S.angebote.rewe];
+
+/* ---------- Artikel ---------- */
+const FARBE = Object.fromEntries(ABTEILUNGEN.map(a => [a.id, a.farbe]));
+const ABT = Object.fromEntries(ABTEILUNGEN.map(a => [a.id, a]));
+const KAT = Object.fromEntries(ARTIKEL.map(a => [a.id, a]));
+const artikel = id => { const a = KAT[id] || S.eigene[id]; return a && {...a, abt: S.abt[id] || a.abt, sym: S.bild[id] ?? a.sym}; };
+const alle = () => [...ARTIKEL, ...Object.values(S.eigene).filter(a => !a.angebot)].map(a => artikel(a.id));
+const ordnung = () => { const o = (S.ordnung || []).filter(i => ABT[i]); return [...o, ...ABTEILUNGEN.map(a => a.id).filter(i => !o.includes(i))]; };
+const posten = () => S.posten[S.akt] ||= {};
+const offene = (l = S.akt) => Object.entries(S.posten[l] || {}).filter(([i, p]) => p.an && artikel(i));
+
+// Endungen, an denen sich die Abteilung eines unbekannten Artikels erkennen lässt
+const ENDUNGEN = {obst: 'gemüse obst salat kohl beere beeren rübe rüben', brot: 'brot stangen kuchen gebäck weck', fleisch: 'fleisch wurst würste filet braten',
+  milch: 'milch käse joghurt drink', fruehstueck: 'aufstrich', vorrat: 'konserve eintopf', wuerze: 'öl essig soße sauce gewürz salz', backen: 'zucker mehl aroma',
+  suess: 'riegel schokolade bonbons pralinen kekse', getraenke: 'saft wasser wein bier schnaps likör sirup limo gin rum wodka',
+  drogerie: 'salbe tabletten creme spray lotion maske watte tropfen pads', haushalt: 'reiniger beutel tabs tücher papier folie', tier: 'futter leckerli', bau: 'lack holz schraube kleber werkzeug'};
+const stamm = w => w.length > 4 ? w.replace(/(en|er|n|e|s)$/, '') : w;
+const einordnen = name => {
+  const n = norm(name);
+  if (/^(tk|tiefkuhl)/.test(n)) return {abt: 'tk'};
+  const woerter = n.split(/[\s-]+/).filter(Boolean), quellen = ARTIKEL.flatMap(a => [a.name, ...(a.auch || [])].map(x => [norm(x), a]));
+  for (const w of woerter) { const t = quellen.find(([q]) => q === w || stamm(q) === stamm(w)); if (t) return {abt: t[1].abt, sym: t[1].sym}; }
+  for (const w of [...woerter].reverse()) {
+    let best = null, l = 2;
+    for (const [q, a] of quellen) for (const v of [q, stamm(q)]) if (v.length > l && (w.endsWith(v) || stamm(w).endsWith(v))) { best = {abt: a.abt, sym: a.sym}; l = v.length; }
+    for (const [abt, e] of Object.entries(ENDUNGEN)) for (const v of e.split(' ').map(norm)) if (v.length > l && w.endsWith(v) || v === 'ol' && !best && w.endsWith('ol')) { best = {abt}; l = v.length; }
+    if (best) return best;
+  }
+  return {abt: 'sonst'};
+};
+const EINHEIT = 'kg|g|l|ml|cl|liter|gramm|kilo|x|st|stk|stück|pack|packung|packungen|pck|päckchen|dose|dosen|flasche|flaschen|glas|gläser|becher|bund|beutel|kiste|kisten|kasten|kästen|netz|tüte|tüten|rolle|rollen|tube|tuben|scheiben|köpfe|kopf';
+const vorn = new RegExp(`^(\\d+(?:[.,/]\\d+)?)\\s*(${EINHEIT})?\\s+(.+)$`, 'i'), hinten = new RegExp(`^(.+?)\\s+(\\d+(?:[.,/]\\d+)?)\\s*(${EINHEIT})?$`, 'i');
+const zerlegen = t => {
+  t = t.trim().replace(/\s+/g, ' ');
+  let m = t.match(vorn); if (m) return {menge: m[1] + (m[2] && m[2].toLowerCase() !== 'x' ? ' ' + m[2] : ''), name: m[3]};
+  m = t.match(hinten); if (m) return {menge: m[2] + (m[3] && m[3].toLowerCase() !== 'x' ? ' ' + m[3] : ''), name: m[1]};
+  return {menge: '', name: t};
+};
+
+/* ---------- Kacheln ---------- */
+const euro = p => p.toFixed(2).replace('.', ',') + ' €';
+const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const preisschild = g => g.bis < heute() ? '<span class="preis alt">Angebot vorbei</span>' : `<span class="preis">${esc(g.markt)} ${euro(g.p).replace(' €', '')}</span>`;
+const bild = a => a.sym && SYMBOLE[a.sym] ? `<svg viewBox="0 0 32 32" aria-hidden="true"><use href="#s-${a.sym}"/></svg>` : `<span class="b" aria-hidden="true">${esc([...a.name][0].toUpperCase())}</span>`;
+const kachel = (a, kl = '') => {
+  const p = posten()[a.id], an = !!p?.an, m = an ? [p.m, p.z].filter(Boolean).join(', ') : '';
+  return `<button class="k ${an ? 'an' : ''} ${kl}" data-id="${esc(a.id)}" aria-pressed="${kl === 'fertig' || (kl !== 'offen' && an)}" style="--f:${FARBE[a.abt]}">${HAKEN}${bild(a)}<span class="n">${esc(a.trenn || a.name)}</span>${m ? `<span class="m">${esc(m)}</span>` : ''}${a.angebot && an ? preisschild(a.angebot) : ''}</button>`;
+};
+const nachName = (a, b) => a.name.localeCompare(b.name, 'de');
+
+/* ---------- Ansicht Liste ---------- */
+let ansicht = 'liste', fertig = new Set(), uhr = 0;
+const zeigeListe = () => {
+  const jetzt = posten(), da = Object.keys(jetzt).filter(i => artikel(i) && (jetzt[i].an || fertig.has(i))).map(artikel), n = offene().length;
+  $('#listenname').textContent = S.listen.find(l => l.id === S.akt).name;
+  $('#stand').textContent = !speicherGeht ? 'Dieser Browser speichert die Liste nicht.' : n ? `${n} Artikel auf der Liste` : 'Nichts offen';
+  $('#weg').innerHTML = da.length ? `<div class="gitter">${ordnung().flatMap(i => da.filter(a => a.abt === i).sort(nachName)).map(a => kachel(a, fertig.has(a.id) ? 'fertig an' : 'offen')).join('')}</div>` + '<p class="hinweis">Antippen hakt ab. Lange drücken öffnet Menge, Notiz, Bild und Abteilung.' + (S.probe ? ' Die Einträge sind Beispiele.' : '') + '</p>' + verlauf()
+  : '<div class="leer"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#s-basket"/></svg><h2>Die Liste ist leer</h2><p>Tippe unten auf „Artikel hinzufügen“.</p></div>' + verlauf();
+};
+// Zuletzt gekauft: aufklappbar unter der Liste, das Neueste zuerst
+const wann = g => {
+  const d = new Date(g), t = new Date(), tage = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  return tage < 1 ? d.toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}) : tage === 1 ? 'gestern' : `${d.getDate()}.${d.getMonth() + 1}.`;
+};
+const verlauf = () => {
+  const l = Object.entries(posten()).filter(([i, p]) => p.g && !p.an && !fertig.has(i) && artikel(i)).sort((a, b) => b[1].g - a[1].g).slice(0, 40);
+  if (!l.length) return '';
+  return `<section id="verlauf"><button id="klappe" aria-expanded="${!!S.auf}" aria-controls="verlaufliste"><span>Zuletzt gekauft</span><svg viewBox="0 0 24 24" class="z"><path d="m6 9 6 6 6-6"/></svg></button>`
+    + `<div id="verlaufliste" ${S.auf ? '' : 'hidden'}><div class="gitter">${l.map(([i, p]) => { const a = artikel(i); return `<button class="k" data-id="${esc(i)}" data-v aria-label="${esc(a.name)} wieder auf die Liste setzen">${bild(a)}<span class="n">${esc(a.trenn || a.name)}</span><span class="m">${wann(p.g)}</span></button>`; }).join('')}</div></div></section>`;
+};
+const zurueckholen = id => {
+  const vorher = $('#klappe').getBoundingClientRect().top;
+  setze(id); fertig.delete(id); zeigeListe(); raeumen();
+  // Die Liste darüber wächst, der Verlauf bleibt unter dem Finger stehen
+  const k = $('#klappe'); if (k) scrollBy(0, k.getBoundingClientRect().top - vorher);
+  melde(`${artikel(id).name} wieder auf der Liste`, 'Menge, Notiz', () => oeffne(id));
+};
+const raeumen = sofort => {
+  clearTimeout(uhr); if (!fertig.size) return;
+  const weg = () => { fertig.clear(); if (ansicht === 'liste') zeigeListe(); };
+  if (sofort) return weg();
+  uhr = setTimeout(() => { document.querySelectorAll('#weg .fertig').forEach(k => k.classList.add('geht')); uhr = setTimeout(weg, 200); }, 1500);
+};
+const abhaken = id => {
+  const p = posten()[id], a = artikel(id);
+  if (fertig.has(id)) { fertig.delete(id); p.an = 1; p.g = p.vor; meldungWeg(); }
+  else { fertig.add(id); p.an = 0; p.vor = p.g; p.g = Date.now(); melde(`${a.name} erledigt`, 'Rückgängig', () => { fertig.delete(id); p.an = 1; p.g = p.vor; sichern(); zeigeListe(); }); }
+  sichern();
+  const k = document.querySelector(`#weg [data-id="${CSS.escape(id)}"]:not([data-v])`), f = fertig.has(id);
+  k?.classList.toggle('fertig', f); k?.setAttribute('aria-pressed', f);
+  const n = offene().length; $('#stand').textContent = n ? `${n} Artikel auf der Liste` : 'Alles erledigt';
+  raeumen();
+};
+
+/* ---------- Ansicht Katalog ---------- */
+let zuletzt = [];
+const setze = (id, menge) => {
+  const l = posten(), p = l[id] ||= {m: '', z: ''}, war = p.an;
+  if (!war) { if (p.g > Date.now() - 432e5) p.g = p.vor; else p.m = ''; } // Versehentlich abgehakt: Menge behalten
+  p.an = 1; if (menge) p.m = menge;
+  sichern(); return war;
+};
+const zeigeKatalog = () => {
+  const teile = [], a = alle();
+  if (zuletzt.length) teile.push(['zuletzt', 'Zuletzt gekauft', zuletzt.map(artikel).filter(Boolean)]);
+  for (const i of ordnung()) { const h = a.filter(x => x.abt === i); if (h.length) teile.push([i, ABT[i].name, h]); }
+  $('#regale').innerHTML = teile.map(([i, n, h]) => `<section id="r-${i}"><h2>${esc(n)}</h2><div class="gitter">${h.map(x => kachel(x)).join('')}</div></section>`).join('');
+  $('#sprung').innerHTML = teile.map(([i, n]) => `<button data-r="${i}">${esc(n)}</button>`).join('');
+  $('#sprung').hidden = false; markiere();
+};
+const finde = q => {
+  const n = norm(q), st = stamm(n), r = [];
+  for (const a of alle()) {
+    const namen = [a.name, ...(a.auch || [])].map(norm);
+    const w = Math.min(...namen.map((x, i) => (x === n ? 0 : x.startsWith(n) ? 2 : n.length > 4 && stamm(x) === st ? 1 : x.split(/[\s-]/).some(y => y.startsWith(n)) ? 4 : n.length > 2 && x.includes(n) ? 6 : 99) + (i ? .5 : 0)));
+    if (w < 99) r.push([w, a]);
+  }
+  return r.sort((x, y) => x[0] - y[0] || nachName(x[1], y[1]));
+};
+let treffer = null;
+const suche = () => {
+  const roh = $('#suche').value; $('#leeren').hidden = !roh;
+  if (!roh.trim()) { treffer = null; zeigeKatalog(); return; }
+  const {menge, name} = zerlegen(roh), t = finde(name), genau = t[0]?.[0] === 0, schoen = name[0].toUpperCase() + name.slice(1);
+  treffer = {menge, name: schoen, erste: t[0] && t[0][0] < 3 ? t[0][1].id : null};
+  const neu = genau ? '' : `<button class="k neu" data-neu><span class="b" aria-hidden="true">+</span><span class="n">${esc(schoen)}</span><span class="m">neu eintragen</span></button>`;
+  const k = t.slice(0, 24).map(([, a]) => kachel(a));
+  k.splice(treffer.erste ? 1 : 0, 0, neu);
+  $('#sprung').hidden = true;
+  $('#regale').innerHTML = `<section><h2>${menge ? `Menge: ${esc(menge)}` : 'Treffer'}</h2><div class="gitter">${k.join('')}</div></section>`;
+  scrollTo(0, 0);
+};
+const neuAnlegen = () => {
+  const {name, menge} = treffer, basis = 'e-' + norm(name).replace(/[^a-z0-9]+/g, '-');
+  const id = S.eigene[basis] || !basis.replace(/[e-]/g, '') ? basis + '-' + Date.now().toString(36) : basis;
+  S.eigene[id] = {id, name, eigen: 1, ...einordnen(name)};
+  setze(id, menge); return id;
+};
+const hinzu = (id, menge, neu) => {
+  const war = !neu && setze(id, menge), a = artikel(id);
+  if (neu) { zaehle(); return melde(`${a.name} eingetragen unter ${ABT[a.abt].name}`, 'Ändern', () => oeffne(id)); }
+  melde(war ? (menge ? `${a.name}: ${menge}` : `${a.name} steht schon auf der Liste`) : `${a.name} hinzugefügt`, 'Menge, Notiz', () => oeffne(id));
+  zaehle();
+};
+const antippen = id => {
+  const p = posten()[id];
+  if (treffer) { if (p?.an && !treffer.menge) herunter(id); else hinzu(id, treffer.menge); $('#suche').value = ''; suche(); return; }
+  if (p?.an) herunter(id); else hinzu(id);
+  document.querySelectorAll(`#regale [data-id="${CSS.escape(id)}"]`).forEach(k => k.outerHTML = kachel(artikel(id)));
+};
+const herunter = id => {
+  const p = posten()[id]; p.an = 0; sichern(); zaehle();
+  melde(`${artikel(id).name} von der Liste genommen`, 'Rückgängig', () => { p.an = 1; sichern(); neuZeichnen(); });
+};
+const zaehle = () => { const n = offene().length; $('#zaehler').textContent = n ? `${n} auf der Liste` : 'Liste leer'; };
+const markiere = () => {
+  if (ansicht === 'liste' || treffer) return;
+  const kat = ansicht === 'katalog', n = $(kat ? '#sprung' : '#sprung2'), rand = $(`#${ansicht} .kopf`).getBoundingClientRect().bottom + 30; let akt = null;
+  for (const s of document.querySelectorAll(kat ? '#regale section' : '#tafel section')) if (s.getBoundingClientRect().top <= rand || !akt) akt = s;
+  const b = akt && n.querySelector(`[data-r="${akt.id.slice(2)}"]`);
+  if (!b || b.ariaCurrent === 'true') return;
+  n.querySelectorAll('button').forEach(x => x.setAttribute('aria-current', x === b));
+  n.scrollTo({left: b.offsetLeft - n.offsetLeft - 16});
+};
+
+/* ---------- Ansicht Angebote ---------- */
+const MAERKTE = {aldi: {name: 'Aldi Süd', kurz: 'Aldi'}, rewe: {name: 'Rewe', kurz: 'Rewe'}, ebl: {name: 'Ebl', kurz: 'Ebl'}};
+let markt = 'alle', woche = 'jetzt';
+// Warengruppen der Prospekte: [Muster, Abteilung, Symbol, falls der Name keins hergibt]
+const GRUPPEN = [[/^TK |Tiefkühl/, 'tk'], [/^(Obst|Gemüse) - /, 'obst'], [/Riegel|^(Chips|Nüsse|Salzgeb|Gebäck|Schokolade|Bonbons)/i, 'suess'], [/^(Brot|Bake-Off)|Backwaren|Bäckerei/, 'brot'],
+  [/^(Käse|Joghurt|Milch|Eier)|Käsetheke|^Gekühlte Feinkost/, 'milch'], [/fleisch|Wurst|Geflügel|Fisch|Metzgerei/i, 'fleisch'], [/Tee|Kaffee|Cerealien|Aufstrich/, 'fruehstueck'], [/Fruchtsäfte|getränke|Sekt|Wein|Bier|Spirit|Wasser/i, 'getraenke'],
+  [/^Dressings|Gewürze/, 'wuerze'], [/^Backen|Backzutaten/, 'backen'], [/Nährmittel|Konserven|Teigwaren|Reis|Suppen|Fertiggerichte/, 'vorrat'], [/^(Wasch-|Folien|Papier)/, 'haushalt'], [/pflege|Kosmetik|Hygiene|Baby/i, 'drogerie'], [/^Tier|Hund|Katze/, 'tier'], [/^(Haushaltsartikel|Heimtex|Schuhe|Uhren|Brillen|Textil|Bekleidung|Elektro|Möbel|Spiel|Garten|Werkzeug)/, 'sonst']];
+// Wörter in Angebotsnamen, die der Katalog nicht oder falsch einordnet
+const WOERTER = [[/feuerwerk|raketen|wunderkerze|single-shots|(batterie|vulkan|sortiment) "/i, 'sonst', 'fireworks'], [/leuchte|station|lesehilfe|boots|matte\b|boxen\b|dosen-set|aufbewahrung|behälter/i, 'sonst', ''], [/radicchio/i, 'obst', 'um-8a3f86-leafy-green'], [/pastinake|steckrübe|petersilienwurzel/i, 'obst', 'basket'], [/passata/i, 'vorrat', 'dose-c93a2e-tomato'], [/häppchen/i, 'milch', 'cheese-wedge'], [/antipasti|oliven\b/i, 'milch', 'olive'], [/kirschpaprika|peperoni/i, 'milch', 'hot-pepper'], [/ketchup/i, 'wuerze', 'flasche-c93a2e-tomato'], [/öl\b/i, 'wuerze', 'flasche-8a9a2e-olive'],
+  [/nektar|saft\b/i, 'getraenke', 'tetra-f08a2e-tangerine'], [/eistee/i, 'getraenke', 'cup-with-straw'], [/\b(caps|tabs)\b/i, 'haushalt', 'karton-3f6fc6-sparkles'], [/säcke|müllbeutel/i, 'haushalt', 'wastebasket'], [/bürste|fleck/i, 'haushalt', 'sprueh-3c9a8b-bathtub'], [/berliner|krapfen|donut/i, 'brot', 'doughnut'], [/taco|wrap|tortilla(?! chips)/i, 'brot', 'flatbread'], [/salam[ei]/i, 'fleisch', 'block-b23b31-pizza'], [/tempeh/i, 'milch', 'block-8db36b-beans'], [/hummus/i, 'milch', 'becher-4c9a6a-herb'], [/schmelz\b/i, 'fruehstueck', 'glas-c98a2b-peanuts'],
+  [/krunchy|crunchy|kleie/i, 'fruehstueck', 'beutel-c9a05a-bowl-with-spoon'], [/instant-kaffee/i, 'fruehstueck', 'glas-6b432c-chestnut'], [/tee\b(?!-)/i, '', 'karton-5e9e5a-teapot'], [/knäcke/i, 'brot', 'karton-c98a2b-bread'], [/mandel.*drink|hafer.*drink|soja.*drink/i, 'milch', 'tetra-d8b47a-sheaf-of-rice'],
+  [/pulled|braten|filet|roulade|gulasch|kasse?ler|steak|kotelett|nacken|fondueschale/i, 'fleisch', 'cut-of-meat'], [/raclette-platte/i, 'fleisch', 'cut-of-meat'], [/chicken burger/i, 'fleisch', 'hamburger'], [/hähnchen|puten|chicken/i, 'fleisch', 'poultry-leg'], [/spritz\b|amaretto|mix-getränk|hugo\b|secco/i, 'getraenke', 'cocktail-glass'], [/chardonnay|merlot|pinot|riesling|rosé?\b|rouge|sauvignon|primitivo/i, 'getraenke', 'wine-glass'], [/\bshot\b/i, 'getraenke', 'flasche-f0c23c-lemon'],
+  [/gurkinis/i, 'vorrat', 'glas-7fa85a-cucumber'], [/thunfisch/i, 'vorrat', 'dose-3f86c6-fish'], [/fusilli|penne|maccheroni|linguine|spaghett|tagliatelle|farfalle/i, 'vorrat', 'karton-d1a11e-spaghetti'], [/kokosmilch/i, 'vorrat', 'dose-5aa17f-coconut'], [/cashew|mandeln|nusskern|walnu/i, 'suess', 'peanuts'],
+  [/knabber(?!.*kabanos)|erdnu[sß]|pretzel|cracker/i, 'suess', 'karton-c98a2b-pretzel'], [/chips|nachos|pom-bär|snack-spez/i, 'suess', 'beutel-d9552e-potato'], [/riegel|bueno|milk (jumbo|friends)|m&m/i, 'suess', 'chocolate-bar'], [/keks|biscott/i, 'suess', 'cookie'], [/gummi/i, 'suess', 'candy'], [/kabanos/i, 'fleisch', 'hot-dog'], [/pizza(?!teig)|piccolinis/i, '', 'pizza'],
+  [/(müller|butter)milch|ayran|kefir/i, 'milch', 'becher-3f86c6-glass-of-milk'], [/froop|große bauer|monte|cremig & quark/i, 'milch', 'becher-8e6bbf-strawberry'], [/käse|babybel|buko/i, '', 'cheese-wedge'], [/butter/i, 'milch', 'butter'], [/skyr/i, 'milch', 'becher-3f86c6-glass-of-milk'], [/coca-cola|fanta/i, 'getraenke', 'cup-with-straw'], [/handschuh/i, 'haushalt', 'gloves'], [/baguette/i, '', 'baguette-bread'], [/bio-obst/i, '', 'beutel-5b8fd6-blueberries']];
+const LEICHT = {fleisch: 'cut-of-meat', milch: 'cheese-wedge', brot: 'bread', suess: 'cookie', getraenke: 'cup-with-straw', obst: 'basket', vorrat: 'steaming-bowl', wuerze: 'herb', fruehstueck: 'bowl-with-spoon', tk: 'snowflake'};
+const sortiert = new Map();
+const einsortieren = x => {
+  if (x.w) return x.s ? {abt: x.w, sym: x.s} : {...einordnen(x.n), abt: x.w};
+  const k = [x.n, x.t, !!x.b].join('|'); if (sortiert.has(k)) return sortiert.get(k);
+  // Obst mit Markennamen ist bei Ebl Tiefkühlware, frisches steht dort ohne Marke
+  const e = einordnen(x.n), w = WOERTER.find(y => y[0].test(x.n)), g = !w && x.m === 'ebl' && x.b && e.abt === 'obst' && !x.t ? 'tk' : GRUPPEN.find(y => y[0].test(x.t || ''))?.[1];
+  // Der Name schlägt eine unpassende Gruppe, etwa Butter unter „Waschmittel“
+  const abt = g && !(g === 'haushalt' && !w && e.sym && !['haushalt', 'drogerie', 'sonst'].includes(e.abt)) && !(g === 'haushalt' && w?.[1] === 'milch') ? g : w?.[1] || e.abt;
+  const sym = w ? w[2] : e.sym && (e.abt === abt || ['obst', 'tk'].includes(abt)) ? e.sym : /Tee/.test(x.t) ? 'karton-5e9e5a-teapot' : LEICHT[abt];
+  const r = {abt, sym}; sortiert.set(k, r); return r;
+};
+const plusTage = (t, n) => { const d = new Date(t + 'T12:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const sonntag = () => plusTage(heute(), (7 - new Date().getDay()) % 7);
+const angebotId = x => 'a-' + norm([x.m, x.b, x.n, x.g, x.ab].join(' ')).replace(/[^a-z0-9]+/g, '-');
+const KREUZ = '<svg viewBox="0 0 24 24" class="z"><path d="M12 5v14M5 12h14"/></svg>', OK = '<svg viewBox="0 0 24 24" class="z"><path d="m5 13 4.5 4.5L19 7.5"/></svg>';
+// Aldi und Ebl kommen aus angebote.js (täglicher Abruf), Rewe aus dem Kurzbefehl
+const quelle = () => [...(typeof ABRUF === 'undefined' ? [] : ABRUF.liste), ...(S.angebote?.rewe || []).flatMap(a => a.liste.map(x => ({...x, ab: a.ab, bis: a.bis})))].filter(x => x.bis >= heute() && (markt === 'alle' || x.m === markt));
+const spaeter = x => x.ab > sonntag();
+const gueltig = () => quelle().filter(x => spaeter(x) === (woche === 'danach')).map(x => ({...x, id: angebotId(x), name: x.n, ...einsortieren(x)}));
+const zeile = x => { const an = !!posten()[x.id]?.an;
+  return `<button class="z2 ${an ? 'an' : ''}" data-a="${x.id}" aria-pressed="${an}" style="--f:${FARBE[x.abt]}">${bild(x)}<span class="t"><span class="n">${esc(x.n)}</span><span class="u">${esc([markt === 'alle' && MAERKTE[x.m].kurz, x.b, x.g, woche === 'jetzt' && x.ab > heute() && 'ab ' + tag(x.ab)].filter(Boolean).join(', '))}</span></span><span class="schild">${x.a ? `<s>${euro(x.a)}</s>` : ''}${euro(x.p)}</span><span class="ring" aria-hidden="true">${an ? OK : KREUZ}</span></button>`; };
+const tag = t => { const [, m, d] = t.split('-'); return `${+d}.${+m}.`; };
+const HOLEN = '<button type="button" id="holen">Rewe einfügen</button>';
+const zeigeAngebote = () => {
+  const kommt = quelle().some(spaeter); if (!kommt) woche = 'jetzt';
+  const g = gueltig(), teile = ordnung().map(i => [i, g.filter(x => x.abt === i)]).filter(t => t[1].length), da = Object.keys(MAERKTE).filter(i => g.some(x => x.m === i));
+  $('#ziel').innerHTML = S.listen.map(l => `<option value="${esc(l.id)}" ${l.id === S.akt ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
+  $('#maerkte').innerHTML = [['alle', 'Alle'], ...Object.entries(MAERKTE).map(([i, m]) => [i, m.name])].map(([i, n]) => `<button data-m="${i}" aria-pressed="${i === markt}">${n}</button>`).join('');
+  $('#wochen').hidden = !kommt; $('#wochen').innerHTML = [['jetzt', 'Diese Woche'], ['danach', 'Nächste Woche']].map(([i, n]) => `<button data-w="${i}" aria-pressed="${i === woche}">${n}</button>`).join('');
+  $('#sprung2').innerHTML = teile.map(([i]) => `<button data-r="${i}">${esc(ABT[i].name)}</button>`).join('');
+  const holen = markt === 'alle' || markt === 'rewe' ? HOLEN : '';
+  $('#tafel').innerHTML = teile.length ? `<div class="zeit"><span>${da.map(i => { const l = g.filter(x => x.m === i), ab = l.map(x => x.ab).sort()[0]; return `${MAERKTE[i].name} ${woche === 'danach' ? `ab ${tag(ab)}` : `bis ${tag(l.map(x => x.bis).sort().at(-1))}`}`; }).join(', ')}</span>${holen}</div>`
+    + teile.map(([i, h]) => `<section id="o-${i}"><h2>${esc(ABT[i].name)}</h2>${h.map(zeile).join('')}</section>`).join('')
+    : `<div class="leer"><h2>Gerade keine Angebote</h2><p>${markt === 'rewe' ? 'Öffne deine Rewe-Angebotsseite in Safari, starte den Kurzbefehl und füge das Ergebnis hier ein.' : 'Neue Angebote erscheinen hier, sobald der Markt sie veröffentlicht.'}</p>${holen}</div>`;
+  markiere();
+};
+const angebotTippen = id => {
+  const x = gueltig().find(y => y.id === id); if (!x) return;
+  const l = posten(), p = l[id];
+  if (p?.an) { p.an = 0; melde(`${x.n} von der Liste genommen`, 'Rückgängig', () => { p.an = 1; sichern(); neuZeichnen(); }); }
+  else {
+    S.eigene[id] = {id, name: x.n, eigen: 1, abt: x.abt, sym: x.sym, angebot: {markt: MAERKTE[x.m].kurz, p: x.p, bis: x.bis}};
+    l[id] = {an: 1, m: x.g || '', z: ''};
+    melde(`${x.n}: auf „${S.listen.find(y => y.id === S.akt).name}“ gesetzt`, 'Menge, Notiz', () => oeffne(id));
+  }
+  sichern(); zaehle(); const alt = document.querySelector(`#tafel [data-a="${id}"]`), f = document.activeElement === alt; alt.outerHTML = zeile(x); if (f) document.querySelector(`#tafel [data-a="${id}"]`).focus({preventScroll: true});
+};
+$('#tafel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) angebotTippen(b.dataset.a); });
+$('#maerkte').addEventListener('click', e => { const m = e.target.dataset.m; if (m) { markt = m; zeigeAngebote(); scrollTo(0, 0); } });
+$('#wochen').addEventListener('click', e => { const w = e.target.dataset.w; if (w) { woche = w; zeigeAngebote(); scrollTo(0, 0); } });
+$('#ziel').onchange = e => { S.akt = e.target.value; sichern(); meldungWeg(); zeigeAngebote(); zaehle(); };
+/* Ergebnis des Kurzbefehls lesen: [Kategorie, Überschrift, ganzer Text] je Angebot */
+const REWE_ABT = [[/obst|gemüse/i, 'obst'], [/bedientheke/i, 'fleisch', ['fleisch', 'milch']], [/kühlung/i, 'milch', ['milch', 'fleisch']], [/schnell/i, 'vorrat', ['vorrat', 'tk', 'fleisch', 'brot']], [/tiefkühl/i, 'tk'],
+  [/frühstück/i, 'fruehstueck', ['fruehstueck', 'brot']], [/kochen|backen/i, 'vorrat', ['vorrat', 'wuerze', 'backen']], [/süßes/i, 'suess'], [/getränke|bier|wein/i, 'getraenke'], [/haushalt/i, 'haushalt'], [/drogerie/i, 'drogerie'], [/tier/i, 'tier'], [/freizeit/i, 'sonst']];
+const zahl = t => +t.replace('.', '').replace(',', '.');
+const reweAngebot = ([kat, kopf, text]) => {
+  const m = kopf.match(/^(.*?),?\s*(?:[A-ZÄÖÜa-zäöü]*preis\s*)?(\d+,\d\d)\s*€(?:\s*statt\s*(\d+,\d\d)\s*€)?/);
+  let n = kopf, p, a;
+  if (m) { n = m[1]; p = zahl(m[2]); a = m[3] && zahl(m[3]); }
+  else {
+    const z = [...text.replace(/\([^)]*=[^)]*\)|Niedrigster Preis[^€]*€|\+\s*\d+,\d\d\s*€|zzgl\.[^€]*€/g, ' ').matchAll(/(\d+,\d\d)\s*€/g)].map(x => zahl(x[1]));
+    if (!z.length) return null;
+    p = Math.min(...z); a = z.length > 1 && Math.max(...z) > p ? Math.max(...z) : 0;
+  }
+  const g = text.match(/\bje\s+(\d+\s*x\s*)?(\d+(?:,\d+)?)[\s-]*(kg|g|ml|cl|l|St)(?![a-zäöü])/), st = /\bje (St|Bund)\b/.exec(text);
+  const e = einordnen(n), r = REWE_ABT.find(x => x[0].test(kat));
+  const w = !r ? e.abt : r[2]?.includes(e.abt) ? e.abt : r[1];
+  return {m: 'rewe', n: n.replace(/\s*Fußnote.*$/, '').trim(), g: g ? `${g[1] ? g[1].trim() + ' ' : ''}${g[2]} ${g[3] === 'St' ? 'Stück' : g[3]}` : st ? (st[1] === 'St' ? '1 Stück' : '1 Bund') : '', p, ...(a ? {a} : {}), w, ...(e.sym ? {s: e.sym} : {}), fest: !!r};
+};
+const lies = roh => {
+  const d = JSON.parse(roh.slice(roh.indexOf('{'), roh.lastIndexOf('}') + 1)); if (!d.rewe || !Array.isArray(d.a)) throw 0;
+  const l = d.a.map(reweAngebot).filter(x => x && x.n), da = new Map();
+  // Aktionsblöcke wiederholen Artikel. Die Fassung mit echter Kategorie gewinnt
+  for (const x of [...l.filter(x => x.fest), ...l.filter(x => !x.fest)]) { const s = norm(x.n + x.g + x.p); if (!da.has(s)) da.set(s, x); }
+  const t = [...(d.woche || '').matchAll(/(\d+)\.(\d+)\./g)].map(x => [+x[2], +x[1]]), j = new Date().getFullYear(), mon = new Date().getMonth() + 1;
+  const iso = ([m, tg]) => `${mon > 10 && m < 3 ? j + 1 : mon < 3 && m > 10 ? j - 1 : j}-${String(m).padStart(2, '0')}-${String(tg).padStart(2, '0')}`;
+  if (t.length < 2 || !da.size) throw 0;
+  return {ab: iso(t[0]), bis: iso(t[1]), offen: d.offen || 0, liste: [...da.values()].map(({fest, ...x}) => x)};
+};
+$('#tafel').addEventListener('click', e => { if (e.target.id !== 'holen') return; $('#dh-text').value = ''; $('#dh-meldung').textContent = ''; $('#d-holen').showModal(); });
+$('#dh-text').oninput = () => {
+  const roh = $('#dh-text').value; if (!roh.trim()) return;
+  try {
+    const {offen, ...a} = lies(roh); S.angebote = {rewe: [...(S.angebote?.rewe || []).filter(x => x.ab !== a.ab && x.bis >= heute()), a]}; woche = a.ab > sonntag() ? 'danach' : 'jetzt'; sichern();
+    $('#dh-meldung').textContent = `${a.liste.length} Angebote übernommen (gültig bis ${tag(a.bis)})` + (offen ? `. Noch nicht geladen: ${offen}. Scrolle die Rewe-Seite langsam bis unten und starte den Kurzbefehl noch einmal.` : '');
+  } catch { $('#dh-meldung').textContent = 'Das ist nicht das Ergebnis des Kurzbefehls. Kopiere es bitte noch einmal.'; }
+  $('#dh-text').value = '';
+};
+$('#d-holen').addEventListener('close', () => { if (ansicht === 'angebote') zeigeAngebote(); });
+// Erledigte oder entfernte Angebote nach einem Tag vergessen
+for (const [id, a] of Object.entries(S.eigene)) if (a.angebot && !Object.values(S.posten).some(l => l[id] && (l[id].an || l[id].g > Date.now() - 864e5))) { delete S.eigene[id]; delete S.abt[id]; delete S.bild[id]; for (const l of Object.values(S.posten)) delete l[id]; }
+
+/* ---------- Wechsel der Ansichten, auch über die Zurück-Taste ---------- */
+let tief = false, listeOben = 0;
+const zeige = was => {
+  if (was === ansicht) return;
+  const kat = was === 'katalog', neben = was !== 'liste';
+  if (ansicht === 'liste') listeOben = scrollY;
+  ansicht = was; if (neben) raeumen(true);
+  if (kat) { zuletzt = Object.entries(posten()).filter(([i, p]) => p.g && !p.an && !S.eigene[i]?.angebot).sort((a, b) => b[1].g - a[1].g).slice(0, 12).map(x => x[0]); }
+  for (const a of ['liste', 'katalog', 'angebote']) $('#' + a).hidden = a !== was;
+  $('#zaehler').hidden = !neben; $('#zuangeboten').hidden = neben;
+  $('#haupt').textContent = neben ? 'Fertig' : 'Artikel hinzufügen';
+  meldungWeg();
+  if (kat) { $('#suche').value = ''; suche(); zaehle(); scrollTo(0, 0); markiere(); } else if (neben) { treffer = null; zeigeAngebote(); zaehle(); scrollTo(0, 0); markiere(); } else { treffer = null; zeigeListe(); scrollTo(0, listeOben); }
+};
+const neuZeichnen = () => { if (ansicht === 'liste') zeigeListe(); else if (ansicht === 'angebote') { zeigeAngebote(); zaehle(); } else { treffer ? suche() : zeigeKatalog(); zaehle(); } };
+$('#haupt').onclick = () => {
+  if (ansicht === 'liste') { zeige('katalog'); tief = true; location.hash = 'hinzufuegen'; }
+  else { zeige('liste'); if (tief) { tief = false; history.back(); } }
+};
+$('#zuangeboten').onclick = () => { zeige('angebote'); tief = true; location.hash = 'angebote'; };
+addEventListener('hashchange', () => { const z = {'#hinzufuegen': 'katalog', '#angebote': 'angebote'}[location.hash] || 'liste'; if (z === 'liste') tief = false; zeige(z); });
+
+/* ---------- Meldung ---------- */
+let mUhr = 0;
+const melde = (text, knopf, tu) => {
+  clearTimeout(mUhr); const m = $('#meldung'); m.hidden = false; m.firstElementChild.textContent = text;
+  const b = m.lastElementChild; b.textContent = knopf; b.onclick = () => { meldungWeg(); tu(); };
+  mUhr = setTimeout(meldungWeg, 5000);
+};
+const meldungWeg = () => { clearTimeout(mUhr); $('#meldung').hidden = true; };
+
+/* ---------- Tippen und langes Drücken ---------- */
+let lang = false, druck = 0, start = null;
+for (const wo of ['#weg', '#regale']) {
+  const el = $(wo);
+  el.addEventListener('pointerdown', e => {
+    lang = false; clearTimeout(druck); const k = e.target.closest('.k[data-id]'); if (!k) return;
+    start = [e.clientX, e.clientY]; druck = setTimeout(() => { lang = true; navigator.vibrate?.(12); oeffne(k.dataset.id); }, 480);
+  });
+  el.addEventListener('pointermove', e => { if (start && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 10) clearTimeout(druck); });
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, () => clearTimeout(druck));
+  el.addEventListener('contextmenu', e => { const k = e.target.closest('.k[data-id]'); if (!k) return; e.preventDefault(); clearTimeout(druck); if (!$('#d-artikel').open) { lang = true; oeffne(k.dataset.id); } });
+  el.addEventListener('click', e => {
+    const k = e.target.closest('.k'); if (!k) return;
+    if ('v' in k.dataset) return zurueckholen(k.dataset.id);
+    if (wo === '#weg') return abhaken(k.dataset.id);
+    if ('neu' in k.dataset) { hinzu(neuAnlegen(), '', true); $('#suche').value = ''; suche(); return; }
+    antippen(k.dataset.id);
+  });
+}
+$('#weg').addEventListener('click', e => { if (!e.target.closest('#klappe')) return; S.auf = !S.auf; sichern(); $('#klappe').setAttribute('aria-expanded', S.auf); $('#verlaufliste').hidden = !S.auf; if (S.auf) $('#verlauf').scrollIntoView({block: 'nearest'}); });
+// Der Klick, der auf ein langes Drücken folgt, zählt nicht
+document.addEventListener('pointerdown', () => { if (lang && $('#d-artikel').open) lang = false; }, true);
+document.addEventListener('click', e => { if (lang) { lang = false; e.stopPropagation(); e.preventDefault(); } }, true);
+$('#suche').addEventListener('input', suche);
+$('#leeren').onclick = () => { $('#suche').value = ''; suche(); $('#suche').focus(); };
+$('#suchform').addEventListener('submit', e => {
+  e.preventDefault(); if (!treffer) { $('#suche').blur(); return; }
+  if (treffer.erste) hinzu(treffer.erste, treffer.menge); else hinzu(neuAnlegen(), '', true);
+  $('#suche').value = ''; suche();
+});
+$('#sprung').addEventListener('click', e => { const r = e.target.dataset.r; if (r) scrollTo({top: $('#r-' + r).getBoundingClientRect().top + scrollY - $('#katalog .kopf').offsetHeight}); });
+$('#sprung2').addEventListener('click', e => { const r = e.target.dataset.r, k = $('#angebote .kopf'); if (r) scrollTo({top: $('#o-' + r).getBoundingClientRect().top + scrollY - k.offsetHeight - parseFloat(getComputedStyle(k).top)}); });
+addEventListener('scroll', markiere, {passive: true});
+
+/* ---------- Dialog Artikel ---------- */
+let dran = null;
+const EINHEITEN = ['Stück', 'g', 'kg', 'l', 'Packung', 'Flasche', 'Dose', 'Bund', 'Kiste'];
+const MEHRZAHL = {Packung: 'Packungen', Flasche: 'Flaschen', Dose: 'Dosen', Kiste: 'Kisten'};
+const EINZAHL = Object.fromEntries(Object.entries(MEHRZAHL).map(([a, b]) => [b, a]));
+const messe = t => { const m = t.trim().match(/^(\d+(?:[.,]\d+)?)?\s*(.*)$/); return {n: m[1] ? +m[1].replace(',', '.') : null, e: m[2]}; };
+const fasse = (n, e) => n == null || n <= 0 ? '' : `${String(Math.round(n * 100) / 100).replace('.', ',')}${e ? ' ' + (n > 1 && MEHRZAHL[e] || n <= 1 && EINZAHL[e] || e) : ''}`;
+const oeffne = id => {
+  dran = id; const a = artikel(id), p = posten()[id];
+  zeigeBild();
+  $('#da-name').textContent = a.name; $('#da-menge').value = p?.an ? p.m : ''; $('#da-notiz').value = p?.z || '';
+  $('#da-abt').innerHTML = ordnung().map(i => `<option value="${i}" ${i === a.abt ? 'selected' : ''}>${esc(ABT[i].name)}</option>`).join('');
+  $('#da-weg').textContent = p?.an ? 'Von der Liste nehmen' : a.eigen ? 'Artikel löschen' : 'Schließen';
+  einheit(); meldungWeg(); $('#d-artikel').showModal(); $('#da-name').tabIndex = -1; $('#da-name').focus({preventScroll: true});
+};
+const einheit = () => { const e = messe($('#da-menge').value).e; $('#da-einheiten').innerHTML = EINHEITEN.map(x => `<button type="button" aria-pressed="${x === e || MEHRZAHL[x] === e}">${x}</button>`).join(''); };
+const uebernimm = () => {
+  const m = $('#da-menge').value.trim(), z = $('#da-notiz').value.trim(); let p = posten()[dran];
+  if (!p && !m && !z) return;
+  if (!p?.an && (m || z !== (p?.z || ''))) { setze(dran); p = posten()[dran]; fertig.delete(dran); $('#da-weg').textContent = 'Von der Liste nehmen'; }
+  p.m = m; p.z = z; sichern();
+};
+$('#da-menge').oninput = () => { einheit(); uebernimm(); }; $('#da-notiz').oninput = uebernimm;
+const setzeMenge = t => { $('#da-menge').value = t; einheit(); uebernimm(); };
+$('#d-artikel .menge').addEventListener('click', e => {
+  const s = +e.target.dataset?.s; if (!s) return; const {n, e: eh} = messe($('#da-menge').value);
+  const schritt = /^(g|ml)$/.test(eh) ? (n > 100 || s > 0 && n >= 100 ? 100 : 50) : /^(kg|l)$/.test(eh) ? .5 : 1;
+  setzeMenge(fasse((n ?? (s > 0 ? 1 : 0)) + (n == null && s > 0 ? (eh ? 0 : 1) : s * schritt), eh));
+});
+$('#da-einheiten').addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') return; const {n, e: alt} = messe($('#da-menge').value), neu = e.target.textContent, klein = /^(g|ml)$/;
+  setzeMenge(alt === neu || MEHRZAHL[neu] === alt ? fasse(n, '') : fasse(n == null || klein.test(neu) !== klein.test(alt) && (klein.test(neu) || klein.test(alt)) ? (neu === 'g' ? 500 : 1) : n, neu)); });
+$('#da-abt').onchange = e => { S.abt[dran] = e.target.value; if ((KAT[dran] || S.eigene[dran]).abt === e.target.value) delete S.abt[dran]; sichern(); };
+$('#da-weg').onclick = () => {
+  const id = dran, p = posten()[id];
+  if (p?.an) { $('#d-artikel').close(); fertig.delete(id); herunter(id); neuZeichnen(); }
+  else if (S.eigene[id]) { delete S.eigene[id]; delete S.abt[id]; delete S.bild[id]; for (const l of Object.values(S.posten)) delete l[id]; fertig.delete(id); sichern(); $('#d-artikel').close(); neuZeichnen(); }
+  else $('#d-artikel').close();
+};
+$('#d-artikel').addEventListener('close', neuZeichnen);
+
+/* ---------- Dialog Bild ---------- */
+const zeigeBild = () => { const a = artikel(dran); $('#da-bild').innerHTML = a.sym && SYMBOLE[a.sym] ? bild(a) : `<span class="lit">${esc([...a.name][0].toUpperCase())}</span>`; };
+// Jedes Bild einmal, mit allen Namen, unter denen man es finden kann
+const BILDLISTE = (() => {
+  const m = new Map();
+  for (const x of [...BILDER.slice(0, 11), ...ARTIKEL, ...BILDER.slice(11)]) { const e = m.get(x.sym) || {sym: x.sym, name: x.name, worte: []}; e.worte.push(x.name, ...(x.auch || [])); m.set(x.sym, e); }
+  return [...m.values()].map(e => ({...e, worte: e.worte.map(norm)}));
+})();
+const zeigeBilder = () => {
+  const q = norm($('#db-suche').value), a = artikel(dran), t = BILDLISTE.filter(e => !q || e.worte.some(w => w.includes(q)));
+  $('#db-gitter').innerHTML = (q ? '' : `<button type="button" data-b="" aria-pressed="${!a.sym}" aria-label="Anfangsbuchstabe"><span class="lit">${esc([...a.name][0].toUpperCase())}</span></button>`)
+    + t.map(e => `<button type="button" data-b="${e.sym}" aria-pressed="${e.sym === a.sym}" aria-label="${esc(e.name)}">${bild(e)}</button>`).join('') + (t.length ? '' : '<p>Kein passendes Bild gefunden.</p>');
+};
+$('#da-bild').onclick = $('#da-bildtext').onclick = () => { $('#db-suche').value = ''; zeigeBilder(); $('#d-bild').showModal(); $('#d-bild').scrollTop = 0; $('#db-t').tabIndex = -1; $('#db-t').focus({preventScroll: true}); };
+$('#db-suche').oninput = zeigeBilder;
+$('#db-gitter').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; S.bild[dran] = b.dataset.b; sichern(); zeigeBild(); $('#d-bild').close(); };
+
+/* ---------- Dialog Listen ---------- */
+let umbenennen = false, sicher = '';
+const zeigeListen = () => {
+  $('#dl-liste').innerHTML = S.listen.map(l => { const n = offene(l.id).length; return `<button type="button" data-l="${esc(l.id)}" aria-current="${l.id === S.akt}"><span>${esc(l.name)}</span><span>${n || ''}</span></button>`; }).join('');
+  $('#dl-diese').textContent = S.listen.find(l => l.id === S.akt).name;
+  $('#dl-loesch').hidden = S.listen.length < 2; $('#dl-alle').hidden = !offene().length;
+  $('#dl-alle').textContent = sicher === 'alle' ? 'Wirklich alles als erledigt markieren?' : 'Alles als erledigt markieren';
+  $('#dl-loesch').textContent = sicher === 'loesch' ? 'Liste mit allen Einträgen wirklich löschen?' : 'Liste löschen';
+  $('#dl-alle').className = sicher === 'alle' ? 'sicher' : ''; $('#dl-loesch').className = sicher === 'loesch' ? 'sicher' : '';
+  $('#dl-name').placeholder = umbenennen ? 'Neuer Name' : 'Neue Liste'; $('#dl-neu .rund').textContent = umbenennen ? '✓' : '+';
+  $('#dl-neu .rund').ariaLabel = umbenennen ? 'Namen übernehmen' : 'Liste anlegen';
+};
+$('#listenknopf').onclick = () => { raeumen(true); umbenennen = false; sicher = ''; $('#dl-name').value = ''; zeigeListen(); $('#d-listen').showModal(); $('#dl-t').tabIndex = -1; $('#dl-t').focus(); };
+$('#dl-liste').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; S.akt = b.dataset.l; sichern(); listeOben = 0; $('#d-listen').close(); scrollTo(0, 0); };
+$('#dl-neu').onsubmit = e => {
+  e.preventDefault(); const n = $('#dl-name').value.trim(); if (!n) return;
+  if (umbenennen) S.listen.find(l => l.id === S.akt).name = n; else { const id = 'l' + Date.now().toString(36); S.listen.push({id, name: n}); S.posten[id] = {}; S.akt = id; }
+  umbenennen = false; $('#dl-name').value = ''; sichern(); zeigeListen();
+};
+$('#dl-um').onclick = () => { umbenennen = true; zeigeListen(); $('#dl-name').value = $('#dl-diese').textContent; $('#dl-name').focus(); };
+$('#dl-alle').onclick = () => { if (sicher !== 'alle') { sicher = 'alle'; return zeigeListen(); } for (const [, p] of offene()) { p.an = 0; p.g = Date.now(); } sichern(); $('#d-listen').close(); };
+$('#dl-loesch').onclick = () => { if (sicher !== 'loesch') { sicher = 'loesch'; return zeigeListen(); } S.listen = S.listen.filter(l => l.id !== S.akt); delete S.posten[S.akt]; S.akt = S.listen[0].id; sicher = ''; sichern(); zeigeListen(); };
+$('#d-listen').addEventListener('close', neuZeichnen);
+
+/* ---------- Dialog Reihenfolge ---------- */
+const zeigeOrdnung = () => { $('#do-liste').innerHTML = ordnung().map(i => `<li data-a="${i}" style="--f:${FARBE[i]}"><span>${esc(ABT[i].name)}</span><button type="button" aria-label="${esc(ABT[i].name)} verschieben, auch mit den Pfeiltasten"><svg viewBox="0 0 24 24" class="z"><path d="M5 9h14M5 15h14"/></svg></button></li>`).join(''); };
+const merkeOrdnung = () => { S.ordnung = [...document.querySelectorAll('#do-liste li')].map(l => l.dataset.a); sichern(); };
+$('#dl-ordnung').onclick = () => { $('#d-listen').close(); zeigeOrdnung(); $('#d-ordnung').showModal(); $('#d-ordnung').scrollTop = 0; };
+$('#do-zurueck').onclick = () => { S.ordnung = null; sichern(); zeigeOrdnung(); };
+let zug = null;
+$('#do-liste').addEventListener('pointerdown', e => {
+  const g = e.target.closest('button'); if (!g) return; e.preventDefault(); g.setPointerCapture(e.pointerId);
+  zug = {li: g.closest('li'), y: e.clientY}; zug.li.classList.add('zieht');
+  const lauf = () => { if (!zug) return; const d = $('#d-ordnung'), r = d.getBoundingClientRect(), v = zug.y < r.top + 90 ? -7 : zug.y > r.bottom - 90 ? 7 : 0; if (v) { d.scrollTop += v; rueck(); } requestAnimationFrame(lauf); }; lauf();
+});
+// Verschoben werden die Nachbarn, damit der Finger die gegriffene Zeile nicht verliert
+const rueck = () => {
+  const {li, y} = zug, vor = li.previousElementSibling, nach = li.nextElementSibling;
+  if (vor && y < vor.getBoundingClientRect().top + 24) li.after(vor); else if (nach && y > nach.getBoundingClientRect().top + 24) li.before(nach); else return;
+  rueck();
+};
+$('#do-liste').addEventListener('pointermove', e => { if (zug) { zug.y = e.clientY; rueck(); } });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('#do-liste').addEventListener(t, () => { if (zug) { zug.li.classList.remove('zieht'); zug = null; merkeOrdnung(); } });
+$('#do-liste').addEventListener('keydown', e => {
+  const li = e.target.closest('li'), d = {ArrowUp: 'previousElementSibling', ArrowDown: 'nextElementSibling'}[e.key]; if (!d) return; e.preventDefault();
+  const n = li[d]; if (!n) return; e.key === 'ArrowUp' ? n.before(li) : n.after(li); e.target.focus(); merkeOrdnung();
+});
+$('#d-ordnung').addEventListener('close', neuZeichnen);
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) d.close(); } }));
+
+/* ---------- Start ---------- */
+$('#sprite').innerHTML = Object.entries(SYMBOLE).map(([k, v]) => `<symbol id="s-${k}" viewBox="0 0 32 32">${v}</symbol>`).join('');
+if (location.hash) try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+$('#haupt').textContent = 'Artikel hinzufügen';
+zeigeListe();
+if (location.hostname.endsWith('github.io')) {
+  navigator.serviceWorker?.register('sw.js').catch(() => {});
+  // Das Handy hält die App tagelang offen. Nach drei Stunden im Hintergrund lädt sie neu, damit die Angebote stimmen
+  let fort = Date.now();
+  addEventListener('visibilitychange', () => { if (document.hidden) fort = Date.now(); else if (navigator.onLine && Date.now() - fort > 108e5) location.reload(); });
+}
+}

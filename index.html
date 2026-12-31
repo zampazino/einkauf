@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Einkaufsliste</title>
+<meta name="claude:search" content="Einkaufsliste als Handy-App mit Bildkacheln, ähnlich gängigen Einkaufszettel-Apps. Artikel antippen setzt sie auf die Liste, erneutes Antippen hakt sie ab. Mit Suche, Mengen und Notizen, mehreren Listen, Sortierung nach Abteilungen und einem Bereich mit Supermarkt-Angeboten. Farben: Aubergine und Zitronengelb.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#3E1A48">
+<meta name="apple-mobile-web-app-title" content="Einkauf">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<svg id="sprite" width="0" height="0" aria-hidden="true"></svg>
+
+<section id="liste">
+  <header class="kopf">
+    <button id="listenknopf" class="titel" aria-haspopup="dialog"><span id="listenname">Einkauf</span><svg viewBox="0 0 24 24" class="z"><path d="m6 9 6 6 6-6"/></svg></button>
+    <p id="stand"></p>
+  </header>
+  <main id="weg"></main>
+</section>
+
+<section id="katalog" hidden>
+  <header class="kopf">
+    <form id="suchform" role="search">
+      <svg viewBox="0 0 24 24" class="z"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/></svg>
+      <input id="suche" type="search" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" placeholder="Was fehlt? Zum Beispiel 2 l Milch" aria-label="Artikel suchen oder neu eintragen">
+      <button type="button" id="leeren" aria-label="Eingabe löschen" hidden><svg viewBox="0 0 24 24" class="z"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+    </form>
+    <nav id="sprung" class="sprung" aria-label="Abteilungen"></nav>
+  </header>
+  <main id="regale"></main>
+</section>
+
+<section id="angebote" hidden>
+  <header class="kopf">
+    <div class="oben"><h1>Angebote</h1><label for="ziel">Auf Liste</label><select id="ziel"></select></div>
+    <div id="maerkte" role="group" aria-label="Märkte"></div>
+    <div id="wochen" role="group" aria-label="Woche" hidden></div>
+    <nav id="sprung2" class="sprung" aria-label="Abteilungen"></nav>
+  </header>
+  <main id="tafel"></main>
+</section>
+
+<div id="meldung" role="status" hidden><span></span><button></button></div>
+<footer id="leiste">
+  <span id="zaehler" hidden></span>
+  <button id="zuangeboten">Angebote</button>
+  <button id="haupt"></button>
+</footer>
+
+<dialog id="d-artikel" aria-labelledby="da-name">
+  <form method="dialog">
+    <div class="dkopf"><button type="button" id="da-bild" aria-label="Bild ändern"></button><div><h2 id="da-name"></h2><button type="button" id="da-bildtext">Bild ändern</button></div></div>
+    <label for="da-abt">Abteilung</label>
+    <select id="da-abt"></select>
+    <label for="da-menge">Menge</label>
+    <div class="menge"><button type="button" data-s="-1" aria-label="Weniger">−</button><input id="da-menge" autocomplete="off" placeholder="zum Beispiel 500 g"><button type="button" data-s="1" aria-label="Mehr">+</button></div>
+    <div class="einheiten" id="da-einheiten"></div>
+    <label for="da-notiz">Notiz</label>
+    <input id="da-notiz" autocomplete="off" placeholder="zum Beispiel die laktosefreie">
+    <div class="reihe"><button type="button" id="da-weg" class="leise"></button><button class="gelb">Fertig</button></div>
+  </form>
+</dialog>
+
+<dialog id="d-bild" aria-labelledby="db-t">
+  <h2 id="db-t">Bild wählen</h2>
+  <input id="db-suche" type="search" autocomplete="off" placeholder="Suchen, zum Beispiel Flasche" aria-label="Bild suchen">
+  <div id="db-gitter"></div>
+  <form method="dialog"><button class="leise breit">Abbrechen</button></form>
+</dialog>
+
+<dialog id="d-holen" aria-labelledby="dh-t">
+  <h2 id="dh-t">Rewe-Angebote einfügen</h2>
+  <p>Tippe lange in das Feld und wähle „Einsetzen“. Schon eingefügte Angebote derselben Woche werden ersetzt.</p>
+  <textarea id="dh-text" rows="4" aria-label="Ergebnis des Kurzbefehls" placeholder="Hier einsetzen"></textarea>
+  <p id="dh-meldung" role="status"></p>
+  <form method="dialog"><button class="gelb breit">Fertig</button></form>
+</dialog>
+
+<dialog id="d-listen" aria-labelledby="dl-t">
+  <h2 id="dl-t">Listen</h2>
+  <div id="dl-liste"></div>
+  <form id="dl-neu"><input id="dl-name" autocomplete="off" maxlength="30" placeholder="Neue Liste" aria-label="Name der neuen Liste"><button class="rund" aria-label="Liste anlegen">+</button></form>
+  <h3 id="dl-diese"></h3>
+  <div class="menue">
+    <button type="button" id="dl-um">Umbenennen</button>
+    <button type="button" id="dl-alle">Alles als erledigt markieren</button>
+    <button type="button" id="dl-ordnung">Reihenfolge der Abteilungen</button>
+    <button type="button" id="dl-loesch">Liste löschen</button>
+  </div>
+  <form method="dialog"><button class="gelb breit">Fertig</button></form>
+</dialog>
+
+<dialog id="d-ordnung" aria-labelledby="do-t">
+  <h2 id="do-t">Reihenfolge der Abteilungen</h2>
+  <p>So läufst du durch den Laden. Zieh eine Abteilung am Griff an ihren Platz.</p>
+  <ol id="do-liste"></ol>
+  <form method="dialog" class="reihe"><button type="button" id="do-zurueck" class="leise">Vorgabe</button><button class="gelb">Fertig</button></form>
+</dialog>
+
+<script src="katalog.js"></script>
+<script src="symbole.js"></script>
+<script src="angebote.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
