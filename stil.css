@@ -154,3 +154,6 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .luft{height:16px}
 .hilfe{margin:14px 0 0}.hilfe summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}.hilfe summary::before{content:"+";width:22px;font-size:20px}.hilfe[open] summary::before{content:"−"}.hilfe summary::-webkit-details-marker{display:none}.hilfe ul{margin:0;padding:0 0 4px 22px}.hilfe li{margin:0 0 8px;font-size:15px;line-height:1.35;color:var(--leise)}
 .paar{display:flex;gap:10px}.paar>div{flex:1;min-width:0}.paar>div[hidden]{display:none}.paar select{text-overflow:ellipsis}
+.erinnerung{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:12px 12px 0;padding:12px 14px 4px;border-radius:14px;background:light-dark(#FFF4C2,#3A3115)}.erinnerung p{flex:1 0 100%;margin:0;font-weight:600;line-height:1.3}.erinnerung button{min-height:44px;padding:0;margin-right:16px;font-weight:600;text-decoration:underline;text-underline-offset:3px;color:var(--ink);font-size:16px}#reweaus{font-weight:400!important}
+#zuangeboten{position:relative}#zuangeboten.punkt::after{content:"";position:absolute;right:-4px;top:-4px;width:14px;height:14px;border-radius:50%;background:var(--gelb);border:2px solid var(--bg)}
+.schritte{margin:10px 0 14px;padding-left:22px;color:var(--leise)}.schritte li{margin-bottom:6px;line-height:1.35}

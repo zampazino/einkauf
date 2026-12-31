@@ -116,7 +116,7 @@ const nachName = (a, b) => a.name.localeCompare(b.name, 'de');
 let ansicht = 'liste', fertig = new Set(), uhr = 0;
 const zeigeListe = () => {
   const jetzt = posten(), da = Object.keys(jetzt).filter(i => artikel(i) && (jetzt[i].an || fertig.has(i))).map(artikel), n = offene().length;
-  $('#listenname').textContent = S.listen.find(l => l.id === S.akt).name;
+  $('#listenname').textContent = S.listen.find(l => l.id === S.akt).name; zeigePunkt(); wachbleiben();
   $('#stand').textContent = !speicherGeht ? 'Dieser Browser speichert die Liste nicht.' : n ? `${n} Artikel auf der Liste` : 'Nichts offen';
   $('#weg').innerHTML = da.length ? `<div class="gitter">${ordnung().flatMap(i => da.filter(a => a.abt === i).sort(nachName)).map(a => kachel(a, fertig.has(a.id) ? 'fertig an' : 'offen')).join('')}</div>` + (neuling() ? '<p class="hinweis">Antippen hakt ab. Lange drücken öffnet Menge, Notiz, Bild und Abteilung.' + (S.probe ? ' Die Einträge sind Beispiele.' : '') + '</p>' : '<div class="luft"></div>') + verlauf()
   : '<div class="leer"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#s-basket"/></svg><h2>Die Liste ist leer</h2><p>Tippe unten auf „Artikel hinzufügen“.</p></div>' + verlauf();
@@ -386,6 +386,11 @@ const zeile = x => { const an = !!posten()[x.id]?.an;
   return `<button class="z2 ${an ? 'an' : ''}" data-a="${x.id}" aria-pressed="${an}" style="--f:${FARBE[x.abt]}">${bild(x)}<span class="t"><span class="n">${esc(x.n)}</span><span class="u">${esc([markt === 'alle' && MAERKTE[x.m].kurz, x.b, fest(x.g), x.sorten && `${x.sorten} Sorten`, x.oft && 'kauft ihr oft', woche === 'jetzt' && x.ab > heute() && 'ab ' + tag(x.ab)].filter(Boolean).join(', '))}</span>${x.v && (x.v.n !== 1 || x.best) && x.v.e !== 'Stück' || x.best ? `<span class="u gp">${x.v.ca ? 'ca. ' : ''}${euro(x.v.p)}${x.v.e === 'Stück' ? ' pro Stück' : '/' + x.v.e}${x.best ? ' <b>am günstigsten</b>' : ''}</span>` : ''}</span><span class="schild">${x.a ? `<s>${euro(x.a)}</s>` : ''}${euro(x.p)}</span><span class="ring" aria-hidden="true">${an ? OK : KREUZ}</span></button>`; };
 const tag = t => { const [, m, d] = t.split('-'); return `${+d}.${+m}.`; };
 const HOLEN = '<button type="button" id="holen">Rewe einfügen</button>';
+// Erinnerung, wenn die Rewe-Angebote dieser Woche fehlen. Nur für alle, die sie schon einmal eingefügt haben
+const montag = () => plusTage(heute(), -((new Date().getDay() + 6) % 7));
+const reweFehlt = () => !!S.angebote?.rewe?.length && S.reweAus !== montag() && !S.angebote.rewe.some(a => a.ab <= heute() && a.bis >= heute());
+const zeigePunkt = () => { const f = reweFehlt(), b = $('#zuangeboten'); b.classList.toggle('punkt', f); f ? b.setAttribute('aria-label', 'Angebote, die Rewe-Angebote dieser Woche fehlen noch') : b.removeAttribute('aria-label'); };
+const erinnerung = () => woche === 'jetzt' && asuch === null && ['alle', 'rewe'].includes(markt) && reweFehlt() ? '<div class="erinnerung"><p>Die Rewe-Angebote dieser Woche fehlen noch.</p><button type="button" id="holen">Einfügen</button><button type="button" id="reweaus">Diese Woche nicht</button></div>' : '';
 const zeigeAngebote = () => {
   const kommt = quelle().some(spaeter); if (!kommt) woche = 'jetzt';
   const alles = gueltig(), tipps = empfohlen(alles), g = sichtbar(), teile = ordnung().map(i => [i, g.filter(x => x.abt === i)]).filter(t => t[1].length), da = Object.keys(MAERKTE).filter(i => g.some(x => x.m === i));
@@ -396,14 +401,14 @@ const zeigeAngebote = () => {
   $('#auswahl').hidden = asuch !== null; $('#asuchform').hidden = asuch === null;
   $('#sprung2').hidden = nurBasis() || !!asuch;
   $('#sprung2').innerHTML = teile.map(([i]) => `<button data-r="${i}">${esc(ABT[i].name)}</button>`).join('');
-  const holen = markt === 'alle' || markt === 'rewe' ? HOLEN : '';
-  $('#tafel').innerHTML = teile.length ? `<div class="zeit"><span>${woche === 'danach' ? 'Ab' : 'Bis'}: ${da.map(i => { const l = g.filter(x => x.m === i), ab = l.map(x => x.ab).sort()[0]; return `${MAERKTE[i].kurz} ${woche === 'danach' ? tag(ab) : tag(l.map(x => x.bis).sort().at(-1))}`; }).join(', ')}</span>${holen}</div>`
+  const mahnung = erinnerung(), holen = !mahnung && (markt === 'alle' || markt === 'rewe') ? HOLEN : ''; zeigePunkt();
+  $('#tafel').innerHTML = mahnung + (teile.length ? `<div class="zeit"><span>${woche === 'danach' ? 'Ab' : 'Bis'}: ${da.map(i => { const l = g.filter(x => x.m === i), ab = l.map(x => x.ab).sort()[0]; return `${MAERKTE[i].kurz} ${woche === 'danach' ? tag(ab) : tag(l.map(x => x.bis).sort().at(-1))}`; }).join(', ')}</span>${holen}</div>`
     + (nurBasis() && neuling() ? '<p class="tipp">Lange drücken blendet eine Empfehlung dauerhaft aus.</p>' : '')
     + teile.map(([i, h]) => `<section id="o-${i}"><h2>${esc(ABT[i].name)}</h2>${h.map(zeile).join('')}</section>`).join('')
     + (nurBasis() && Object.keys(S.nie || {}).length ? '<button type="button" id="nieliste">Ausgeblendete Empfehlungen</button>' : '')
     : asuch ? `<div class="leer"><h2>Nichts gefunden</h2><p>Zu „${esc(asuch)}“ gibt es ${markt === 'alle' ? 'gerade kein Angebot' : `bei ${MAERKTE[markt].name} gerade kein Angebot`}.</p></div>`
     : alles.length ? `<div class="leer"><h2>Keine Empfehlungen</h2><p>Unter den aktuellen Angeboten ist hier nichts für den täglichen Bedarf.</p>${holen}</div>`
-    : `<div class="leer"><h2>Gerade keine Angebote</h2><p>${markt === 'rewe' ? 'Öffne deine Rewe-Angebotsseite in Safari, starte den Kurzbefehl und füge das Ergebnis hier ein.' : 'Neue Angebote erscheinen hier, sobald der Markt sie veröffentlicht.'}</p>${holen}</div>`;
+    : `<div class="leer"><h2>Gerade keine Angebote</h2><p>${markt === 'rewe' ? 'Öffne deine Rewe-Angebotsseite in Safari, starte den Kurzbefehl und füge das Ergebnis hier ein.' : 'Neue Angebote erscheinen hier, sobald der Markt sie veröffentlicht.'}</p>${holen}</div>`);
   markiere();
 };
 // Setzt ein Angebot auf den Zettel. Steht der Artikel dort schon, tritt das Angebot an seine Stelle
@@ -438,6 +443,7 @@ $('#dn-art').onclick = () => nieSetzen(nieX.art, KAT[nieX.art].name);
 const zeigeNie = () => { const l = Object.entries(S.nie || {}).sort((a, b) => a[1].localeCompare(b[1], 'de')); $('#dw-liste').innerHTML = l.map(([k, n]) => `<li><span>${esc(n)}</span><button type="button" data-k="${esc(k)}">Wieder zeigen</button></li>`).join('') || '<li>Nichts ausgeblendet</li>'; };
 $('#dw-liste').addEventListener('click', e => { const k = e.target.dataset.k; if (k) { delete S.nie[k]; sichern(); zeigeNie(); } });
 $('#d-wieder').addEventListener('close', () => { if (ansicht === 'angebote') zeigeAngebote(); });
+$('#tafel').addEventListener('click', e => { if (e.target.id === 'reweaus') { S.reweAus = montag(); sichern(); zeigeAngebote(); } });
 $('#tafel').addEventListener('click', e => { if (e.target.id === 'nieliste') { zeigeNie(); $('#d-wieder').showModal(); } });
 $('#tafel').addEventListener('pointerdown', e => { nieLang = false; clearTimeout(nieUhr); const b = e.target.closest('[data-a]'); if (!b || !nurBasis()) return; nieStart = [e.clientX, e.clientY]; nieUhr = setTimeout(() => { nieLang = true; navigator.vibrate?.(12); nieFragen(b.dataset.a); }, 480); });
 $('#tafel').addEventListener('pointermove', e => { if (nieStart && Math.hypot(e.clientX - nieStart[0], e.clientY - nieStart[1]) > 8) clearTimeout(nieUhr); });
@@ -501,7 +507,7 @@ const zeige = was => {
   if (was === ansicht) return;
   const kat = was === 'katalog', neben = was !== 'liste';
   if (ansicht === 'liste') listeOben = scrollY;
-  ansicht = was; if (neben) raeumen(true);
+  ansicht = was; if (neben) { raeumen(true); schlafen(); }
   if (kat) { wohl = vermutlich(); zuletzt = Object.entries(posten()).filter(([i, p]) => !wohl.includes(i) && p.g && !p.an && !S.eigene[i]?.angebot).sort((a, b) => b[1].g - a[1].g).map(x => x[0]); }
   for (const a of ['liste', 'katalog', 'angebote']) $('#' + a).hidden = a !== was;
   $('#zaehler').hidden = !neben; $('#zuangeboten').hidden = neben;
@@ -691,6 +697,22 @@ $('#do-liste').addEventListener('keydown', e => {
 });
 $('#d-ordnung').addEventListener('close', neuZeichnen);
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) d.close(); } }));
+
+/* ---------- Bildschirm bleibt im Laden an ---------- */
+// Gilt, solange der Zettel offen ist und noch etwas daraufsteht. Nach zehn Minuten ohne Berührung darf das Handy wieder sperren
+let wach = null, wachUhr = 0, wachHolt = false;
+const schlafen = () => { clearTimeout(wachUhr); wach?.release().catch(() => {}); wach = null; };
+const wachbleiben = async () => {
+  if (!navigator.wakeLock) return;
+  if (ansicht !== 'liste' || document.hidden || !offene().length) return schlafen();
+  clearTimeout(wachUhr); wachUhr = setTimeout(schlafen, 6e5);
+  if (wach || wachHolt) return;
+  wachHolt = true;
+  try { const w = await navigator.wakeLock.request('screen'); w.addEventListener('release', () => { if (wach === w) wach = null; }); wach = w; if (ansicht !== 'liste' || document.hidden) schlafen(); } catch {}
+  wachHolt = false;
+};
+for (const x of ['pointerdown', 'scroll']) addEventListener(x, () => { if (ansicht === 'liste') wachbleiben(); }, {passive: true});
+addEventListener('visibilitychange', wachbleiben);
 
 /* ---------- Start ---------- */
 $('#sprite').innerHTML = Object.entries(SYMBOLE).map(([k, v]) => `<symbol id="s-${k}" viewBox="0 0 32 32">${v}</symbol>`).join('');
