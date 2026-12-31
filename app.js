@@ -534,6 +534,16 @@ if (location.hostname.endsWith('github.io')) {
   navigator.serviceWorker?.register('sw.js').catch(() => {});
   // Das Handy hält die App tagelang offen. Nach drei Stunden im Hintergrund lädt sie neu, damit die Angebote stimmen
   let fort = Date.now();
-  addEventListener('visibilitychange', () => { if (document.hidden) fort = Date.now(); else if (navigator.onLine && Date.now() - fort > 108e5) location.reload(); });
+  // Gibt es eine neuere Fassung, lädt die App einmal neu
+  const stand = $('meta[name=stand]')?.content;
+  const pruefe = async () => {
+    try {
+      const r = await fetch('stand.txt?' + Date.now(), {cache: 'no-store'}), neu = r.ok && (await r.text()).trim();
+      if (!neu || neu === stand || sessionStorage.getItem('geladen') === neu || document.querySelector('dialog[open]') || $('#suche').value) return;
+      sessionStorage.setItem('geladen', neu); location.reload();
+    } catch {}
+  };
+  pruefe();
+  addEventListener('visibilitychange', () => { if (document.hidden) fort = Date.now(); else if (navigator.onLine && Date.now() - fort > 108e5) location.reload(); else if (navigator.onLine) pruefe(); });
 }
 }

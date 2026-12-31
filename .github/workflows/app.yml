@@ -25,6 +25,11 @@ jobs:
           git add angebote.js
           git diff --cached --quiet || { git commit -qm "Angebote aktualisiert"; git pull -q --rebase; git push -q; }
       - run: mkdir seite && cp *.html *.css *.js *.json *.png *.woff2 seite/ 2>/dev/null || true
+      - run: |
+          V=$(date -u +%Y%m%d-%H%M%S)
+          echo $V > seite/stand.txt
+          sed -i "s/name=\"stand\" content=\"lokal\"/name=\"stand\" content=\"$V\"/; s/\(src\|href\)=\"\([a-z]*\.\(js\|css\)\)\"/\1=\"\2?v=$V\"/g" seite/index.html
+          grep -E 'stand|\?v=' seite/index.html
       - id: pages
         continue-on-error: true
         uses: actions/configure-pages@v5
