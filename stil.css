@@ -132,7 +132,7 @@ dialog input,dialog select{width:100%;height:48px;padding:0 14px;border:1.5px so
 #streifen svg,#streifen .b{width:28px;height:28px;flex:none}#streifen .b{display:grid;place-items:center;border-radius:50%;background:var(--aub);color:#fff;font-size:15px;font-weight:700}
 #streifen span:last-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12.5px;font-weight:600;line-height:1.2}
 #katalog .kopf:has(#sprung[hidden]) #zettel{padding-bottom:6px}
-#alleartikel{display:block;min-height:48px;margin:18px auto 0;padding:0 18px;border-radius:14px;border:1.5px solid var(--strich);color:var(--ink);font-weight:600}
+.umriss{display:block;min-height:48px;width:min(100% - 24px,300px);margin:18px auto 0;padding:0 18px;border-radius:14px;border:1.5px solid var(--strich);color:var(--ink);font-weight:600}
 #katalog .kopf:has(#sprung[hidden]):has(#zettel[hidden]){padding-bottom:14px}
 #tafel .tipp{margin:0;padding:6px 16px 0;font-size:14px;color:var(--leise)}
 .z2{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
@@ -149,7 +149,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 #auswahl[hidden],#asuchform[hidden]{display:none}#auswahl{gap:14px}#alupe{margin-left:auto;width:44px;display:grid;place-items:center;opacity:1!important}#alupe svg{width:24px;height:24px}
 #asuchform{display:flex;align-items:center;gap:6px;height:48px}#asuche{flex:1;min-width:0;height:44px;padding:0 14px;border:0;border-radius:12px;background:#fff;color:#24142A;font-size:17px;-webkit-appearance:none;appearance:none}#asuche::placeholder{color:#75667B;opacity:1}#azu{min-height:44px;padding:0 6px;color:#fff;font-weight:600}
 #da-angebote button{display:flex;gap:12px;align-items:center;width:100%;min-height:48px;padding:6px 0;text-align:left;font-size:15px;line-height:1.25;color:var(--ink)}#da-angebote button+button,#da-angebote button+p{border-top:1px solid var(--strich)}#da-angebote button>b:first-child{width:68px}#da-angebote button svg{flex:none;width:20px;height:20px;stroke-width:3}#da-angebote{margin-top:20px}
-#d-artikel .reihe{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));z-index:1;margin:18px -20px calc(-18px - env(safe-area-inset-bottom));padding:10px 20px calc(env(safe-area-inset-bottom) + 14px);background:var(--bg);border-top:1px solid var(--strich)}
+#d-artikel .reihe,#d-rezept .reihe{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));z-index:1;margin:18px -20px calc(-18px - env(safe-area-inset-bottom));padding:10px 20px calc(env(safe-area-inset-bottom) + 14px);background:var(--bg);border-top:1px solid var(--strich)}
 .k.neu.zart{background:none;box-shadow:inset 0 0 0 1.5px var(--strich);color:var(--ink)}.k.neu.zart .m{color:var(--leise)}
 .luft{height:16px}
 .hilfe{margin:14px 0 0}.hilfe summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}.hilfe summary::before{content:"+";width:22px;font-size:20px}.hilfe[open] summary::before{content:"−"}.hilfe summary::-webkit-details-marker{display:none}.hilfe ul{margin:0;padding:0 0 4px 22px}.hilfe li{margin:0 0 8px;font-size:15px;line-height:1.35;color:var(--leise)}
@@ -157,3 +157,12 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .erinnerung{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:12px 12px 0;padding:12px 14px 4px;border-radius:14px;background:light-dark(#FFF4C2,#3A3115)}.erinnerung p{flex:1 0 100%;margin:0;font-weight:600;line-height:1.3}.erinnerung button{min-height:44px;padding:0;margin-right:16px;font-weight:600;text-decoration:underline;text-underline-offset:3px;color:var(--ink);font-size:16px}#reweaus{font-weight:400!important}
 #zuangeboten{position:relative}#zuangeboten.punkt::after{content:"";position:absolute;right:-4px;top:-4px;width:14px;height:14px;border-radius:50%;background:var(--gelb);border:2px solid var(--bg)}
 .schritte{margin:10px 0 14px;padding-left:22px;color:var(--leise)}.schritte li{margin-bottom:6px;line-height:1.35}
+.umriss+.umriss{margin-top:10px}
+#d-rezept textarea{margin-top:12px}#dr-eingabe>p{margin:8px 0 14px;color:var(--leise)}#dr-eingabe .breit{margin-top:0}#dr-meldung{margin:10px 0 0;font-weight:600}#dr-meldung:empty{display:none}
+#dr-vorschau .menge{margin-top:14px;align-items:center}#dr-portionen{flex:1;margin:0;text-align:center;font-weight:600}
+#dr-aendern{min-height:44px;font:inherit;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}#dr-vorschau .leiser{margin:6px 0 8px}
+.rz{display:flex;align-items:center;gap:10px;width:100%;min-height:60px;margin-bottom:6px;padding:6px 10px;border-radius:12px;background:var(--flaeche);text-align:left}.rz>svg,.rz>.b{width:34px;height:34px;flex:none}.rz>.b{display:grid;place-items:center;border-radius:50%;background:var(--aub);color:#fff;font-weight:700}
+.rz .t{flex:1;min-width:0}.rz .t b{display:block;font-weight:600;line-height:1.2;overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}.rz .t span{display:block;font-size:14px;line-height:1.25;color:var(--leise);overflow-wrap:anywhere}.rz .rm{flex:none;max-width:92px;text-align:right;font-weight:600}
+.rz .ring{flex:none;width:28px;height:28px;border-radius:50%;border:2.5px solid light-dark(var(--aub),#B99AC6);display:grid;place-items:center;color:light-dark(var(--aub),#E6D5EC)}.rz .ring svg{width:16px;height:16px;stroke-width:3}
+.rz.an{background:light-dark(color-mix(in oklab,var(--f) 30%,#fff),color-mix(in oklab,var(--f) 42%,#19111D))}.rz.an .t span{color:light-dark(#4A3850,#DACDE0)}.rz.an .ring{background:var(--aub);border-color:var(--aub);color:#fff}
+#dr-los:disabled{opacity:.5}

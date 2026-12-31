@@ -174,7 +174,7 @@ const zeigeKatalog = () => {
   if (wohl.length) teile.push(['wohl', 'Du brauchst vermutlich', wohl.map(artikel).filter(Boolean)]);
   if (zuletzt.length) teile.push(['zuletzt', 'Zuletzt gekauft', zuletzt.map(artikel).filter(Boolean)]);
   if (blaettern) for (const i of ordnung()) { const h = a.filter(x => x.abt === i); if (h.length) teile.push([i, ABT[i].name, h]); }
-  $('#regale').innerHTML = teile.map(([i, n, h]) => `<section id="r-${i}"><h2>${esc(n)}</h2><div class="gitter">${(kurz(i, h) ? h.slice(0, VORN) : h).map(x => kachel(x)).join('')}</div>${kurz(i, h) ? `<button type="button" class="mehr" data-mehr="${i}">Mehr anzeigen (${h.length - VORN})</button>` : ''}</section>`).join('') + (blaettern ? '' : '<button type="button" id="alleartikel">Alle Artikel durchblättern</button>');
+  $('#regale').innerHTML = teile.map(([i, n, h]) => `<section id="r-${i}"><h2>${esc(n)}</h2><div class="gitter">${(kurz(i, h) ? h.slice(0, VORN) : h).map(x => kachel(x)).join('')}</div>${kurz(i, h) ? `<button type="button" class="mehr" data-mehr="${i}">Mehr anzeigen (${h.length - VORN})</button>` : ''}</section>`).join('') + (blaettern ? '' : '<button type="button" id="zutaten" class="umriss">Zutaten einfügen</button><button type="button" id="alleartikel" class="umriss">Alle Artikel durchblättern</button>');
   $('#sprung').innerHTML = teile.map(([i, n]) => `<button data-r="${i}">${esc(n)}</button>`).join('');
   $('#sprung').hidden = !blaettern; markiere();
 };
@@ -697,6 +697,129 @@ $('#do-liste').addEventListener('keydown', e => {
 });
 $('#d-ordnung').addEventListener('close', neuZeichnen);
 document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) d.close(); } }));
+
+/* ---------- Zutaten einfügen ---------- */
+// Liest eine kopierte Zutatenliste. Alles nach festen Regeln auf dem Gerät, nichts verlässt das Handy
+const BRUCH = {'½': .5, '¼': .25, '¾': .75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': .125};
+const EINHEITEN2 = {g: 'gramm|gr|g', kg: 'kilogramm|kilo|kg', ml: 'milliliter|ml', l: 'liter|l', cl: 'cl', dl: 'dl', EL: 'esslöffel|eßlöffel|el', TL: 'teelöffel|tl', Prise: 'prisen|prise|pr', Msp: 'messerspitzen|messerspitze|msp', Zehe: 'zehen|zehe', Bund: 'bund|bd', Dose: 'dosen|dose|ds',
+  Packung: 'packungen|packung|päckchen|pckg|pck|pkt|pkg|paket|pakete|tüten|tüte', Becher: 'becher', Glas: 'gläser|glas', Scheibe: 'scheiben|scheibe', Stück: 'stück|stücke|stk|st', Stange: 'stangen|stange', Zweig: 'zweige|zweig|stiele|stiel|stängel', Blatt: 'blätter|blatt', Handvoll: 'handvoll|hand voll', Tasse: 'tassen|tasse',
+  Würfel: 'würfel', Kopf: 'köpfe|kopf', Knolle: 'knollen|knolle', Spritzer: 'spritzer', Schuss: 'schuss', Flasche: 'flaschen|flasche', Beutel: 'beutel', Tropfen: 'tropfen', cm: 'cm', Kugel: 'kugeln|kugel', Kiste: 'kisten|kiste', Rolle: 'rollen|rolle'};
+const EINH = Object.values(EINHEITEN2).join('|'), einheitVon = s => Object.entries(EINHEITEN2).find(([, r]) => r.split('|').includes(s.toLowerCase()))?.[0] || '';
+const KUECHE = new Set(['EL', 'TL', 'Prise', 'Msp', 'Zehe', 'Zweig', 'Blatt', 'Handvoll', 'Spritzer', 'Schuss', 'Tropfen', 'cm', 'Tasse']);
+const MEHR2 = {Dose: 'Dosen', Packung: 'Packungen', Glas: 'Gläser', Scheibe: 'Scheiben', Stange: 'Stangen', Kopf: 'Köpfe', Flasche: 'Flaschen', Kugel: 'Kugeln', Kiste: 'Kisten', Rolle: 'Rollen'};
+const Z = '\\d+\\s+\\d\\/\\d|\\d+\\/\\d|\\d+(?:[.,]\\d+)?\\s?[½¼¾⅓⅔⅛]|\\d+(?:[.,]\\d+)?|[½¼¾⅓⅔⅛]';
+const VORN2 = new RegExp(`^(${Z})(?:\\s*(?:-|–|—|bis)\\s*(${Z}))?\\s*(?:(?:(?:kleine|große|mittelgroße|mittlere|kl|gr|gestrichene?|gehäufte?)[rsn]?\\.?\\s+)?(${EINH})(?=[\\s.)]|$)\\.?)?\\s*(.*)$`, 'i');
+const HINTEN2 = new RegExp(`^(.*?[a-zäöüß)])[\\s:–—|-]*\\(?(?:ca\\.?\\s*)?(${Z})\\s*(${EINH})?\\.?\\)?$`, 'i');
+const wert = s => { let m = s.match(/^(\d+)\s+(\d)\/(\d)$/); if (m) return +m[1] + m[2] / m[3]; m = s.match(/^(\d+)\/(\d+)$/); if (m) return m[1] / m[2]; m = s.match(/^(\d+(?:[.,]\d+)?)?\s?([½¼¾⅓⅔⅛])?$/); return (m?.[1] ? +m[1].replace(',', '.') : 0) + (BRUCH[m?.[2]] || 0); };
+const BEIWORT = /^(frisch|gehackt|gerieben|klein|gro(ß|ss)|mittelgroß|mittler|getrocknet|gemahlen|geschält|gewürfelt|geschnitten|weich|kalt|warm|lauwarm|heiß|flüssig|zerlassen|reif|fein|grob|dick|dünn|ganz|gekocht|gut|neutral|beliebig|etwas|wenig|evtl\.?|eventuell|ggf\.?|optional|einig|ein|gestrichen|gehäuft|gepresst|gehobelt|geröstet|unbehandelt|festkochend|entsteint|tiefgekühlt|tk|bio)(e|er|es|en|em|n)?$/i;
+const SONDER = {ei: 'Eier', eigelb: 'Eier', eigelbe: 'Eier', eidotter: 'Eier', eiweiss: 'Eier', eiweisse: 'Eier', knoblauchzehe: 'Knoblauch', knoblauchzehen: 'Knoblauch', zitronenschale: 'Zitronen', zitronenabrieb: 'Zitronen', paprikaschote: 'Paprika', paprikaschoten: 'Paprika', lorbeerblatt: 'Lorbeerblätter', suppengemuse: 'Suppengrün', butterflocken: 'Butter', speiseol: 'Öl', pflanzenol: 'Öl', nudeln: 'Nudeln'};
+const DAHEIM = new Set(['salz', 'pfeffer', 'zucker', 'mehl', 'oel', 'olivenoel', 'gewuerze']);
+const KEINE = /^((leitungs|nudel|koch|salz|eis)?wasser|zahnstocher|alufolie|backpapier|küchengarn|fett für die form)$/i;
+const NEBENHER = /\b(minuten?|min\.?|stunden?|std\.?|kcal|kalorien|kj|schwierigkeit|niveau|ober-?\/?unterhitze|umluft|°c?|vorbereitungszeit|arbeitszeit|gesamtzeit|zubereitungszeit|kochzeit|backzeit|nährwerte?|eiweiß pro|bewertung)\b/i;
+const bekannt = name => { const n = norm(name); return VOLL.get(n) || VOLL.get(stamm(n)); };
+const saeubern = s => {
+  let n = s.replace(/\([^)]*\)/g, ' ').replace(/[*_`#]/g, '').replace(/\s+/g, ' ').trim();
+  const saft = n.match(/^(?:der |den )?(?:saft|abrieb|schale)(?: und (?:abrieb|schale|saft))? (?:von |einer |eines |aus )+(?:(?:einer|1|½|halben) )*(.+)$/i); if (saft) n = saft[1];
+  n = n.split(/,|;| oder | bzw\.? | \/ /)[0].replace(/\s(als|zum|zur|für|nach|à|je|aus dem|in|mit|ohne|plus|n\. ?b\.).*$/i, m => bekannt(n) ? m : '').replace(/^(von|vom|der|die|das|den|dem)\s+/i, '').replace(/[\s.:–-]+$/, '').trim();
+  while (n.includes(' ') && !bekannt(n) && BEIWORT.test(n.split(' ')[0])) n = n.slice(n.indexOf(' ') + 1);
+  // „Zwiebeln gewürfelt“, „Hackfleisch gemischt“
+  while (n.includes(' ') && !bekannt(n) && /^[a-zäöü]/.test(n.split(' ').at(-1))) n = n.slice(0, n.lastIndexOf(' '));
+  return n;
+};
+const zutat = z => {
+  const roh = z.replace(/\s+/g, ' ').trim(); let t = roh.replace(/^(ca\.?|etwa|circa|rund|evtl\.?|eventuell|optional:?|nach belieben|etwas)\s+/i, ''), n = null, e = '', name = t;
+  let m = t.match(VORN2);
+  if (m && m[4]) { n = wert((m[2] || m[1]).trim()); e = m[3] ? einheitVon(m[3]) : ''; name = m[4].replace(/^(?:\)|von|vom|an)\s+/i, ''); }
+  else if (m = t.match(HINTEN2)) { n = wert(m[2].trim()); e = m[3] ? einheitVon(m[3]) : ''; name = m[1]; }
+  else if (m = t.match(new RegExp(`^(?:eine?n?|1)\\s+(${EINH})\\s+(.+)$`, 'i'))) { n = 1; e = einheitVon(m[1]); name = m[2]; }
+  // „1 Dose Tomaten (400 g)“ bleibt eine Dose
+  name = saeubern(name); if (!name || !/[a-zäöü]{2}/i.test(name)) return null;
+  const k = norm(name); if (KEINE.test(name)) return null;
+  if (/^knoblauchzehen?$/.test(k)) e = 'Zehe';
+  name = SONDER[k] || name;
+  if (e === 'Dose') { if (/tomaten?$/i.test(name) && !/passiert|gehackt|geschält|stückig/i.test(name)) name = 'Dosentomaten'; else if (/^mais$/i.test(name)) name = 'Dosenmais'; }
+  let zusatz = ''; const kart = name.match(/^((?:vorwiegend )?(?:fest|mehlig)kochend)e[rn]? kartoffeln?$/i), rot = /^rote zwiebeln?$/i.test(name); if (kart) { zusatz = kart[1].toLowerCase(); name = 'Kartoffeln'; } else if (rot) { zusatz = 'rot'; name = 'Zwiebeln'; }
+  const v = bekannt(name), o = einordnen(name), id = v && !v.name ? v.art : ''; name = v ? v.name || KAT[v.art].name : name[0].toUpperCase() + name.slice(1);
+  return {roh, n, e, name, id, abt: v ? v.abt : o.abt, sym: v ? v.sym : o.sym, art: v ? v.art : o.art, sicher: !!v || n != null || o.abt !== 'sonst', zusatz, zahl: n != null};
+};
+const leseRezept = text => {
+  let t = text.replace(/\r/g, '').replace(/\u00a0/g, ' ').replace(/\u00ad/g, '').replace(/\((n|en|er|e|s)\)/g, '$1').replace(/([a-zäöü])\/(n|en|er|e)\b/g, '$1$2'), portionen = 0;
+  const p = t.match(/(?:für|ergibt|portionen:?|personen:?)?\s*(\d+)\s*(?:[-–]\s*\d+\s*)?(?:personen|portionen|person|portion|port\.)/i) || t.match(/(?:portionen|personen)\s*:?\s*(\d+)/i) || t.match(/zutaten\s+für\s+(\d+)/i); if (p) portionen = +p[1];
+  let z = t.split('\n').map(x => x.replace(/^\s*\|/, '').replace(/\|\s*$/, '').replace(/\s*[|\t]\s*/g, ' ').replace(/^\s*(?:[-–—•·*▪◦‣☐☑✓✔]|\[[ x]?\]|\d+[.)](?=\s))+\s*/i, m => /\d/.test(m) ? '\u0001' : '').replace(/\*\*|__/g, '').trim()).filter(x => x && !/^[-:\s|]+$/.test(x));
+  // Bei einem ganzen Rezept zählt nur der Teil zwischen „Zutaten“ und „Zubereitung“
+  const von = z.findIndex(x => /^\u0001?#*\s*zutaten\b/i.test(x)); if (von >= 0) z = z.slice(von).map((x, i) => i ? x : x.replace(/^\u0001?#*\s*zutaten(liste)?\b[^:]*:?/i, '')).filter(Boolean);
+  const bis = z.findIndex(x => /^\u0001?#*\s*(\d+\.\s*)?(zubereitung|anleitung|so geht|so wird|arbeitsschritte|schritte?\b|zubereiten|nährwerte|tipps?\b|serviervorschlag|hinweise?\b)/i.test(x)); if (bis > 0) z = z.slice(0, bis);
+  // Alles in einer Zeile: „500 g Mehl, 2 Eier, 250 ml Milch“
+  z = z.flatMap(x => { const s = x.split(/[,;]\s+/); return s.length > 1 && (s.filter(y => /^\u0001?\s*[\d½¼¾⅓⅔]/.test(y)).length > 1 || z.length === 1) ? s : [x]; });
+  // Menge und Name in getrennten Zeilen
+  const nurMenge = new RegExp(`^(?:ca\\.?\\s*)?(?:${Z})\\s*(?:${EINH})?\\.?$`, 'i'), zeilen = [];
+  for (let i = 0; i < z.length; i++) zeilen.push(nurMenge.test(z[i]) && z[i + 1] && !nurMenge.test(z[i + 1]) ? z[i] + ' ' + z[++i] : z[i]);
+  const l = [];
+  zeilen.forEach((x, i) => {
+    const nummer = x.startsWith('\u0001'); x = x.replace(/^\u0001/, '').replace(/^#+\s*/, '');
+    if (/:$/.test(x) || /^(für (den|die|das|dem)|zum|außerdem|sonstiges)\b/i.test(x) && !/\d/.test(x) || /^(\d+\s*(-\s*\d+\s*)?)?(personen|portionen|person|portion)\b|^für \d+/i.test(x) || NEBENHER.test(x)) return;
+    const w = x.split(/\s+/).length; if (nummer && w > 5 || w > 7 && /[.!]$/.test(x) || w > 14) return;
+    if (/^(menge|zutat(en)?|einheit)( (menge|zutat(en)?|einheit))*$/i.test(x)) return;
+    // „Salz, Pfeffer und Muskatnuss“ sind drei
+    const reihe = /\d/.test(x) ? [] : x.split(/,\s*| und | & | sowie /i).filter(Boolean), teile = reihe.length > 1 && reihe.filter(y => bekannt(saeubern(y))).length > reihe.length / 2 ? reihe : [x];
+    for (const y of teile) { const a = zutat(y); if (a) { if (!i && !a.zahl && zeilen.length > 3) a.sicher = false; l.push(a); } }
+  });
+  // Dasselbe zweimal, etwa Butter für Teig und Belag
+  const da = new Map();
+  for (const a of l) { const k = a.id || norm(a.name), b = da.get(k); if (!b) da.set(k, a); else { const s = summe([b.n, b.e], [a.n, a.e]); if (s) [b.n, b.e] = s; else b.dazu = [...(b.dazu || []), [a.n, a.e]]; b.roh += ' + ' + a.roh; b.sicher ||= a.sicher; } }
+  return {portionen, l: [...da.values()]};
+};
+// Mengen zusammenzählen, wo es geht
+const GRUND = {g: ['g', 1], kg: ['g', 1000], ml: ['ml', 1], l: ['ml', 1000], cl: ['ml', 10], dl: ['ml', 100], '': ['', 1], Stück: ['', 1]};
+const summe = ([a, x], [b, y]) => { if (a == null && b == null) return [null, '']; if (a == null || KUECHE.has(x)) return [b, y]; if (b == null || KUECHE.has(y)) return [a, x]; if (x === y) return [a + b, x]; const p = GRUND[x], q = GRUND[y]; return p && q && p[0] === q[0] ? [a * p[1] + b * q[1], p[0]] : null; };
+const kaufmenge = (n, e, f = 1) => {
+  if (n == null || KUECHE.has(e)) return ''; n *= f;
+  if (GRUND[e] && GRUND[e][0]) { n *= GRUND[e][1]; e = GRUND[e][0]; if (n >= 1000) { n /= 1000; e = e === 'g' ? 'kg' : 'l'; n = Math.ceil(n * 20 - .001) / 20; } else n = n < 20 ? Math.ceil(n - .001) : Math.ceil(n / 5 - .001) * 5; }
+  else n = Math.ceil(n - .01);
+  return `${String(Math.round(n * 100) / 100).replace('.', ',')}${e ? ' ' + (n > 1 && MEHR2[e] || e) : ''}`;
+};
+let rz = null; // {portionen, ziel, l}
+const rzName = a => a.id || 'n:' + norm(a.name), rzMenge = a => [kaufmenge(a.n, a.e, rz.ziel / (rz.portionen || 1)), ...(a.dazu || []).map(([n, e]) => kaufmenge(n, e, rz.ziel / (rz.portionen || 1)))].filter(Boolean).join(' + ');
+const lies2 = text => {
+  const r = leseRezept(text); rz = {...r, ziel: r.portionen || 1};
+  for (const a of rz.l) { const g = S.daheim?.[rzName(a)]; a.ja = a.sicher && (g == null ? !DAHEIM.has(a.id || a.art) && !(a.art === 'kraeuter' && ['TL', 'Prise', 'Msp'].includes(a.e)) : !g); }
+  zeigeRezept();
+};
+const zeigeRezept = () => {
+  const l = rz?.l || [], sicher = l.filter(a => a.sicher), rest = l.filter(a => !a.sicher), n = l.filter(a => a.ja).length, leer = !$('#dr-text').value.trim();
+  $('#dr-eingabe').hidden = l.length > 0 && !$('#d-rezept').classList.contains('bearbeiten'); $('#dr-vorschau').hidden = !l.length;
+  $('#dr-meldung').textContent = !leer && !l.length ? 'Darin habe ich keine Zutaten gefunden. Am besten klappt es mit einer Zutat pro Zeile.' : '';
+  $('#dr-portionen').textContent = rz?.portionen ? `${rz.ziel} ${rz.ziel === 1 ? 'Portion' : 'Portionen'}` : rz ? (rz.ziel === .5 ? 'Halbe Menge' : rz.ziel === 1 ? 'Menge wie im Rezept' : `${rz.ziel}-fache Menge`) : '';
+  const zeile2 = a => { const m = rzMenge(a), i = l.indexOf(a), p = posten()[a.id || eigenId(a.name)]; return `<button type="button" class="rz ${a.ja ? 'an' : ''}" data-z="${i}" aria-pressed="${a.ja}" style="--f:${FARBE[a.abt]}">${bild(a)}<span class="t"><b>${esc(a.name)}</b><span>${esc([a.roh === a.name ? '' : a.roh, p?.an && 'steht schon auf der Liste'].filter(Boolean).join(', '))}</span></span><span class="rm">${esc(m)}</span><span class="ring" aria-hidden="true">${a.ja ? OK : KREUZ}</span></button>`; };
+  $('#dr-liste').innerHTML = sicher.map(zeile2).join('') + (rest.length ? `<h3>Nicht sicher erkannt</h3>${rest.map(zeile2).join('')}` : '');
+  $('#dr-los').textContent = n ? `${n} auf die Liste` : 'Nichts gewählt'; $('#dr-los').disabled = !n; $('#dr-los').hidden = !l.length;
+};
+const eigenId = name => Object.values(S.eigene).find(a => !a.angebot && norm(a.name) === norm(name))?.id;
+const oeffneRezept = text => { rz = null; $('#dr-text').value = text || ''; $('#d-rezept').classList.remove('bearbeiten'); $('#dr-t').textContent = `Zutaten auf „${S.listen.find(l => l.id === S.akt).name}“`; if (text) lies2(text); else zeigeRezept(); $('#suche').blur(); $('#d-rezept').showModal(); $('#d-rezept').scrollTop = 0; };
+$('#dr-text').oninput = e => { if (e.inputType === 'insertFromPaste' || !$('#d-rezept').classList.contains('bearbeiten')) $('#d-rezept').classList.toggle('bearbeiten', e.inputType !== 'insertFromPaste'); lies2($('#dr-text').value); };
+$('#dr-holen').onclick = async () => { try { const t = await navigator.clipboard.readText(); if (!t.trim()) throw 0; $('#dr-text').value = t; $('#d-rezept').classList.remove('bearbeiten'); lies2(t); } catch { $('#dr-meldung').textContent = 'Das hat nicht geklappt. Tippe lange in das Feld und wähle „Einsetzen“.'; } };
+$('#dr-aendern').onclick = () => { $('#d-rezept').classList.add('bearbeiten'); zeigeRezept(); $('#dr-text').focus(); };
+$('#dr-weniger').onclick = () => { rz.ziel = rz.portionen ? Math.max(1, rz.ziel - 1) : rz.ziel <= 1 ? .5 : rz.ziel - 1; zeigeRezept(); };
+$('#dr-mehr').onclick = () => { rz.ziel = rz.ziel < 1 ? 1 : rz.ziel + 1; zeigeRezept(); };
+$('#dr-liste').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if (!b) return; const a = rz.l[b.dataset.z]; a.ja = !a.ja; a.selbst = 1; const oben = $('#d-rezept').scrollTop; zeigeRezept(); $('#d-rezept').scrollTop = oben; document.querySelector(`#dr-liste [data-z="${b.dataset.z}"]`).focus({preventScroll: true}); });
+$('#dr-los').onclick = () => {
+  const l = posten(), vorher = JSON.stringify([l, S.eigene]), liste = S.akt; let n = 0;
+  for (const a of rz.l) {
+    // Was du ab- oder anwählst, merkt sich die App für das nächste Rezept
+    if (a.selbst) (S.daheim ||= {})[rzName(a)] = !a.ja;
+    if (!a.ja) continue; n++;
+    let id = a.id || eigenId(a.name);
+    if (!id) { id = 'e-' + norm(a.name).replace(/[^a-z0-9]+/g, '-'); if (S.eigene[id]) id += '-' + Date.now().toString(36); S.eigene[id] = {id, name: a.name, eigen: 1, abt: a.abt, sym: a.sym, ...(a.art ? {art: a.art} : {})}; }
+    // Steht statt des Artikels schon ein Angebot auf der Liste, kommt die Menge dort dazu
+    const ziel = l[id]?.an ? id : Object.keys(l).find(i => l[i].an && l[i].statt === id) || id, m = rzMenge(a), war = l[ziel]?.an ? l[ziel].m : null;
+    if (war == null) { setze(id, m); if (a.zusatz) l[id].z = a.zusatz; } else { const x = messe(war), ex = einheitVon(x.e) || x.e, y = messe(m), ey = einheitVon(y.e) || y.e, s = m && !m.includes('+') && !war.includes('+') && x.n != null && y.n != null && summe([x.n, ex], [y.n, ey]); l[ziel].m = !m ? war : !war ? m : s ? kaufmenge(...s) : `${war} + ${m}`; l[ziel].h = Date.now(); }
+  }
+  sichern(); $('#d-rezept').close(); neuZeichnen();
+  melde(`${n} ${n === 1 ? 'Zutat' : 'Zutaten'} auf der Liste`, 'Rückgängig', () => { [S.posten[liste], S.eigene] = JSON.parse(vorher); sichern(); neuZeichnen(); });
+};
+// Mehrere Zeilen ins Suchfeld eingesetzt: gleich als Zutatenliste lesen
+$('#suche').addEventListener('paste', e => { const t = e.clipboardData?.getData('text/plain') || ''; if (t.trim().split('\n').filter(x => x.trim()).length > 1) { e.preventDefault(); oeffneRezept(t); } });
+$('#regale').addEventListener('click', e => { if (e.target.id === 'zutaten') oeffneRezept(''); });
 
 /* ---------- Bildschirm bleibt im Laden an ---------- */
 // Gilt, solange der Zettel offen ist und noch etwas daraufsteht. Nach zehn Minuten ohne Berührung darf das Handy wieder sperren

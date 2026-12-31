@@ -101,6 +101,22 @@
   <form method="dialog"><button class="gelb breit">Fertig</button></form>
 </dialog>
 
+<dialog id="d-rezept" aria-labelledby="dr-t">
+  <h2 id="dr-t"></h2>
+  <div id="dr-eingabe">
+    <p>Kopiere die Zutaten aus einem Rezept, zum Beispiel aus einem KI-Chat, und setze sie hier ein.</p>
+    <button type="button" id="dr-holen" class="leise breit">Aus der Zwischenablage einsetzen</button>
+    <textarea id="dr-text" rows="7" aria-label="Zutaten" placeholder="500 g Kartoffeln&#10;200 ml Sahne&#10;2 Zwiebeln"></textarea>
+  </div>
+  <p id="dr-meldung" role="status"></p>
+  <div id="dr-vorschau" hidden>
+    <div class="menge"><button type="button" id="dr-weniger" aria-label="Weniger">−</button><p id="dr-portionen" aria-live="polite"></p><button type="button" id="dr-mehr" aria-label="Mehr">+</button></div>
+    <p class="leiser">Wähle ab, was du zu Hause hast. <button type="button" id="dr-aendern">Text ändern</button></p>
+    <div id="dr-liste"></div>
+  </div>
+  <form method="dialog" class="reihe"><button class="leise">Abbrechen</button><button type="button" id="dr-los" class="gelb"></button></form>
+</dialog>
+
 <dialog id="d-listen" aria-labelledby="dl-t">
   <h2 id="dl-t">Listen</h2>
   <div id="dl-liste"></div>
@@ -116,6 +132,7 @@
     <li>Antippen hakt einen Artikel ab. Unter „Zuletzt gekauft“ holst du ihn zurück.</li>
     <li>Lange drücken öffnet Menge, Notiz, Bild, Abteilung und passende Angebote. Dort verschiebst du einen Artikel auch auf eine andere Liste.</li>
     <li>Beim Hinzufügen kannst du die Menge mitschreiben: „2 l Milch“ oder „Milch 2 l“.</li>
+    <li>„Zutaten einfügen“ übernimmt ganze Zutatenlisten aus Rezepten.</li>
     <li>Weißes Schild: Es gibt gerade ein Angebot. Gelbes Schild: Du hast das Angebot übernommen.</li>
     <li>Solange der Zettel offen ist, bleibt der Bildschirm an, höchstens zehn Minuten ohne Berührung.</li>
     <li>Lange auf eine Empfehlung drücken blendet sie dauerhaft aus.</li>
