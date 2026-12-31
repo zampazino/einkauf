@@ -53,7 +53,7 @@ const ENDEN = BEKANNT.filter(x => x.n.length > 4 || KAT[x.art]?.name && norm(KAT
 const VOLL = new Map([...BEKANNT].reverse().flatMap(x => [[x.s, x], [x.n, x]])), MEHRWORT = BEKANNT.filter(x => /[\s-]/.test(x.n)).sort((a, b) => b.n.length - a.n.length);
 const einordnen = name => {
   const n = norm(name);
-  const nimm = x => ({abt: x.abt, sym: x.sym, art: x.art || undefined}), ganz = VOLL.get(n) || VOLL.get(stamm(n)); if (ganz) return nimm(ganz);
+  const nimm = x => ({abt: x.abt, sym: x.sym, art: x.art || undefined, wort: x.s}), ganz = VOLL.get(n) || VOLL.get(stamm(n)); if (ganz) return nimm(ganz);
   if (/^(tk|tiefkuhl)/.test(n)) return {abt: 'tk'};
   const teil = MEHRWORT.find(x => ` ${n} `.includes(` ${x.n} `)); if (teil) return nimm(teil);
   const woerter = n.split(/[\s-]+/).filter(Boolean);
@@ -264,13 +264,13 @@ const LEICHT = {fleisch: 'cut-of-meat', milch: 'cheese-wedge', brot: 'bread', su
 const sortiert = new Map();
 const einsortieren = x => {
   const k = [x.n, x.t, !!x.b, x.w, x.s].join('|'); if (sortiert.has(k)) return sortiert.get(k);
-  if (x.w) { const e = einordnen(x.n), w = WOERTER.find(y => y[0].test(x.n)), r = {abt: x.w, sym: w && w[1] === x.w && w[2] || x.s || e.sym || LEICHT[x.w], art: e.art}; sortiert.set(k, r); return r; }
+  if (x.w) { const e = einordnen(x.n), w = WOERTER.find(y => y[0].test(x.n)), r = {abt: x.w, sym: w && w[1] === x.w && w[2] || x.s || e.sym || LEICHT[x.w], art: e.art, wort: e.wort}; sortiert.set(k, r); return r; }
   // Obst mit Markennamen ist bei Ebl Tiefkühlware, frisches steht dort ohne Marke
   const e = einordnen(x.n), art = e.art, w = WOERTER.find(y => y[0].test(x.n)), g = !w && x.m === 'ebl' && x.b && e.abt === 'obst' && !x.t ? 'tk' : GRUPPEN.find(y => y[0].test(x.t || ''))?.[1];
   // Der Name schlägt eine unpassende Gruppe, etwa Butter unter „Waschmittel“
   const abt = g && !(g === 'haushalt' && !w && e.sym && !['haushalt', 'drogerie', 'sonst'].includes(e.abt)) && !(g === 'haushalt' && w?.[1] === 'milch') ? g : w?.[1] || e.abt;
   const sym = w ? w[2] : e.sym && (e.abt === abt || ['obst', 'tk'].includes(abt)) ? e.sym : /Tee/.test(x.t) ? 'karton-5e9e5a-teapot' : LEICHT[abt];
-  const r = {abt, sym, art}; sortiert.set(k, r); return r;
+  const r = {abt, sym, art, wort: e.wort}; sortiert.set(k, r); return r;
 };
 const plusTage = (t, n) => { const d = new Date(t + 'T12:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const sonntag = () => plusTage(heute(), (7 - new Date().getDay()) % 7);
@@ -322,15 +322,39 @@ const empfohlen = l => {
   for (const x of l) { const y = basis(x); if (!y) continue; const k = y[2] ? [y[2], x.m, x.b, x.g, x.p].join('|') : x.id, z = da.get(k); z ? z.push(x) : da.set(k, Object.assign([x], {titel: y[2]})); }
   return [...da.values()].map(z => { if (z.length < 2) return z[0]; const x = {...z[0], n: z.titel, name: z.titel, sorten: z.length}; return {...x, id: angebotId(x)}; }).map(x => gelernt(x, `${x.b || ''} ${x.n}`) ? {...x, oft: 1} : x);
 };
+// Vergleichspreis je kg, Liter oder Stück. Für Obst und Gemüse nach Stück hilft ein übliches Gewicht, angezeigt mit „ca.“
+const GEWICHT = {zitronen: .12, limetten: .07, orangen: .2, 'gurke': .4, blumenkohl: 1, brokkoli: .5, kiwis: .09, avocado: .18, salat: .35, mango: .35, paprika: .18, zucchini: .25, aubergine: .3, knoblauch: .06, aepfel: .18, birnen: .18, bananen: .17};
+const vergleich = x => {
+  const s = (x.g || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2').replace('×', 'x');
+  if (/bzw|,|oder/.test(s)) return null;
+  const m = s.match(/^(ca\. )?(?:(\d+) x )?(\d+(?:\.\d+)?) (kg|g|l|ml|cl)\b/);
+  if (m) { const n = (+m[2] || 1) * m[3] * {kg: 1, g: .001, l: 1, ml: .001, cl: .01}[m[4]]; return n > 0 ? {p: x.p / n, e: /g/.test(m[4]) ? 'kg' : 'l', ca: !!m[1], n} : null; }
+  const st = s.match(/^(?:je |(\d+) )?(stück|st)\b/); if (!st) return null;
+  const p = x.p / (+st[1] || 1), w = GEWICHT[x.art] && !/mini|bund/i.test(x.n) && GEWICHT[x.art];
+  return w ? {p: p / w, e: 'kg', ca: true, geschaetzt: true} : {p, e: 'Stück'};
+};
+// Gleiches steht untereinander, das Günstigste zuerst. Austauschbares vergleicht die App über Sorten hinweg (alle Tomaten, alle Nudeln), sonst nur dieselbe Sorte (Gouda neben Gouda)
+const TAUSCH = new Set('aepfel birnen orangen mandarinen zitronen limetten trauben erdbeeren tomaten gurke paprika kartoffeln zwiebeln champignons salat nudeln spaghetti dosentomaten thunfisch dosenmais ketchup mineralwasser milch butter hackfleisch quark skyr joghurt frischkaese mozzarella reibekaese olivenoel oel mehl zucker salz haferflocken waschmittel toilettenpapier taschentuecher kuechenrolle geschirrspueltabs'.split(' '));
+const PLATZ = Object.fromEntries(ARTIKEL.map((a, i) => [a.id, i]));
+const platz = x => KAT[x.art]?.abt === x.abt ? PLATZ[x.art] : 999;
+const geordnet = l => {
+  const gruppen = new Map();
+  for (const x of l) { const v = vergleich(x), k = TAUSCH.has(x.art) ? x.art : x.art || x.wort ? (x.art || '') + '|' + (x.wort || '') : 'n|' + norm(x.n), y = {...x, v}; gruppen.has(k) ? gruppen.get(k).push(y) : gruppen.set(k, [y]); }
+  return [...gruppen.values()].map(g => {
+    g.sort((a, b) => !a.v - !b.v || (a.v && b.v ? (a.v.e > b.v.e) - (a.v.e < b.v.e) || a.v.p - b.v.p : a.p - b.p));
+    if (g.length > 1 && new Set(g.map(x => x.m)).size > 1 && g.every(x => x.v && x.v.e === g[0].v.e && !x.v.geschaetzt) && g[1].v.p - g[0].v.p > .004) g[0].best = 1;
+    return g;
+  }).sort((a, b) => platz(a[0]) - platz(b[0]) || (a[0].wort || a[0].n).localeCompare(b[0].wort || b[0].n, 'de')).flat();
+};
 const nurBasis = () => S.tipps !== 0;
-const sichtbar = () => nurBasis() ? empfohlen(gueltig()) : gueltig();
+const sichtbar = () => geordnet(nurBasis() ? empfohlen(gueltig()) : gueltig());
 const zeile = x => { const an = !!posten()[x.id]?.an;
-  return `<button class="z2 ${an ? 'an' : ''}" data-a="${x.id}" aria-pressed="${an}" style="--f:${FARBE[x.abt]}">${bild(x)}<span class="t"><span class="n">${esc(x.n)}</span><span class="u">${esc([markt === 'alle' && MAERKTE[x.m].kurz, x.b, x.g, x.sorten && `${x.sorten} Sorten`, x.oft && 'kauft ihr oft', woche === 'jetzt' && x.ab > heute() && 'ab ' + tag(x.ab)].filter(Boolean).join(', '))}</span></span><span class="schild">${x.a ? `<s>${euro(x.a)}</s>` : ''}${euro(x.p)}</span><span class="ring" aria-hidden="true">${an ? OK : KREUZ}</span></button>`; };
+  return `<button class="z2 ${an ? 'an' : ''}" data-a="${x.id}" aria-pressed="${an}" style="--f:${FARBE[x.abt]}">${bild(x)}<span class="t"><span class="n">${esc(x.n)}</span><span class="u">${esc([markt === 'alle' && MAERKTE[x.m].kurz, x.b, x.g, x.sorten && `${x.sorten} Sorten`, x.oft && 'kauft ihr oft', woche === 'jetzt' && x.ab > heute() && 'ab ' + tag(x.ab)].filter(Boolean).join(', '))}</span>${x.v && (x.v.n !== 1 || x.best) && x.v.e !== 'Stück' || x.best ? `<span class="u gp">${x.v.ca ? 'ca. ' : ''}${euro(x.v.p)}${x.v.e === 'Stück' ? ' pro Stück' : '/' + x.v.e}${x.best ? ' <b>am günstigsten</b>' : ''}</span>` : ''}</span><span class="schild">${x.a ? `<s>${euro(x.a)}</s>` : ''}${euro(x.p)}</span><span class="ring" aria-hidden="true">${an ? OK : KREUZ}</span></button>`; };
 const tag = t => { const [, m, d] = t.split('-'); return `${+d}.${+m}.`; };
 const HOLEN = '<button type="button" id="holen">Rewe einfügen</button>';
 const zeigeAngebote = () => {
   const kommt = quelle().some(spaeter); if (!kommt) woche = 'jetzt';
-  const alles = gueltig(), tipps = empfohlen(alles), g = nurBasis() ? tipps : alles, teile = ordnung().map(i => [i, g.filter(x => x.abt === i)]).filter(t => t[1].length), da = Object.keys(MAERKTE).filter(i => g.some(x => x.m === i));
+  const alles = gueltig(), tipps = empfohlen(alles), g = geordnet(nurBasis() ? tipps : alles), teile = ordnung().map(i => [i, g.filter(x => x.abt === i)]).filter(t => t[1].length), da = Object.keys(MAERKTE).filter(i => g.some(x => x.m === i));
   $('#ziel').innerHTML = S.listen.map(l => `<option value="${esc(l.id)}" ${l.id === S.akt ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
   $('#maerkte').innerHTML = [['alle', 'Alle'], ...Object.entries(MAERKTE).map(([i, m]) => [i, m.name])].map(([i, n]) => `<button data-m="${i}" aria-pressed="${i === markt}">${n}</button>`).join('');
   $('#wochen').hidden = !kommt; $('#wochen').innerHTML = [['jetzt', 'Diese Woche'], ['danach', 'Nächste Woche']].map(([i, n]) => `<button data-w="${i}" aria-pressed="${i === woche}">${n}</button>`).join('');

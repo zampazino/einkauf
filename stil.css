@@ -139,3 +139,4 @@ dialog input,dialog select{width:100%;height:48px;padding:0 14px;border:1.5px so
 .leiser{margin:8px 0 16px;color:var(--leise)}#d-nie .breit{margin-top:8px}
 #dw-liste{list-style:none;margin:12px 0 16px;padding:0}#dw-liste li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;border-bottom:1px solid var(--strich)}#dw-liste span{flex:1;overflow-wrap:anywhere}#dw-liste button{min-height:44px;font-weight:600;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
 .mehr{display:block;min-height:44px;margin:4px auto 0;padding:0 16px;font-weight:600;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
+.z2 .gp{font-variant-numeric:tabular-nums}.z2 .gp b{display:inline-block;margin-left:4px;padding:0 5px;border-radius:5px;background:light-dark(#2F6B1F,#9BD27E);color:light-dark(#fff,#14210D);font-size:13px;font-weight:600}
