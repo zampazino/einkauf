@@ -11,13 +11,8 @@ jobs:
     steps:
       - run: |
           A='einkauf-privat/1.0 (+https://github.com/zampazino/einkauf)'
-          B=https://prospekt.aldi-sued.de/kw01-27-op
-          curl -sS -A "$A" -o s.json -w 'XX spreads %{http_code}\n' $B/spreads.json
-          for p in 1 2-3 4-5 6-7; do sleep 1; curl -sS -A "$A" -o h.json -w "XX $p %{http_code} %{size_download}\n" $B/page/$p/hotspots_data.json; python3 -c "
+          B=https://prospekt.aldi-sued.de/kw53-26-op-mp
+          for p in 4-5 8-9 12-13 16-17; do sleep 1; curl -sS -A "$A" -o h.json $B/page/$p/hotspots_data.json; python3 -c "
           import json
-          h=json.load(open('h.json'));P=[q for x in h for q in x.get('products',[]) or []]
-          print('XX',len(h),len(P),[(q.get('title'),q.get('price'),q.get('discountedPrice'),q.get('customLabel1'),q.get('customLabel2')) for q in P[:4]])
-          print('XX',json.dumps(h[0])[:500] if h else '')"; done
-          python3 -c "
-          import json
-          s=json.load(open('s.json'));print('XX',len(s),[x.get('pages') for x in s[:3]])"
+          h=json.load(open('h.json'))
+          for q in [q for x in h for q in x.get('products',[]) or []][:7]: print('XX',json.dumps({k:(v if len(str(v))<160 else str(v)[:160]) for k,v in q.items() if v and k not in('photos','images')},ensure_ascii=False)[:1300])"; done
