@@ -70,7 +70,22 @@ const zerlegen = t => {
 // Zählt, was abgehakt wird. Ab zwei Käufen gehört der Artikel zu den Empfehlungen
 const OFT = 2;
 const merkname = a => KAT[a.id] ? a.id : einordnen(a.name).art || 'n:' + norm(a.name);
-const zaehleKauf = (id, d) => { const a = artikel(id); if (!a) return; const k = merkname(a), n = ((S.oft ||= {})[k] || 0) + d; if (n > 0) S.oft[k] = n; else delete S.oft[k]; };
+const zaehleKauf = (id, d) => { const a = artikel(id); if (!a) return; const k = merkname(a), n = ((S.oft ||= {})[k] || 0) + d; if (n > 0) S.oft[k] = n; else delete S.oft[k]; merkeKauf(a, d); };
+// Kaufzeiten je Liste. Angebote zählen für den Artikel, zu dem sie gehören („Bio-Vollmilch“ für Milch)
+const merkeKauf = (a, d) => {
+  const id = a.angebot ? einordnen(a.name).art : a.id; if (!id) return;
+  const l = posten(), p = l[id] ||= {an: 0, m: '', z: ''};
+  if (d < 0) { p.k?.pop(); return; }
+  p.k = [...(p.k || (p.vor ? [p.vor] : [])), Date.now()].slice(-10);
+};
+// „Du brauchst vermutlich“: Der übliche Abstand zwischen den Käufen ist fast oder ganz vorbei
+const TAG = 864e5;
+const vermutlich = () => Object.entries(posten()).map(([id, p]) => {
+  if (p.an || !p.k || !artikel(id)) return null;
+  const t = p.k.filter((x, i) => !i || x - p.k[i - 1] > TAG / 2); if (t.length < 2) return null;
+  const luecken = t.slice(1).map((x, i) => (x - t[i]) / TAG).sort((a, b) => a - b), abstand = Math.max(2, luecken[luecken.length >> 1]), her = (Date.now() - t.at(-1)) / TAG;
+  return her < .8 * abstand || her > Math.max(4 * abstand, 30) ? null : [id, Math.min(her / abstand, 1.5) + t.length / 10];
+}).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
 
 /* ---------- Kacheln ---------- */
 const euro = p => p.toFixed(2).replace('.', ',') + ' €';
@@ -128,7 +143,7 @@ const abhaken = id => {
 };
 
 /* ---------- Ansicht Katalog ---------- */
-let zuletzt = [];
+let zuletzt = [], wohl = [];
 const setze = (id, menge) => {
   const l = posten(), p = l[id] ||= {m: '', z: ''}, war = p.an;
   if (!war) { if (p.g > Date.now() - 432e5) { p.g = p.vor; zaehleKauf(id, -1); } else p.m = ''; } // Versehentlich abgehakt: Menge behalten
@@ -140,6 +155,7 @@ const setze = (id, menge) => {
 let blaettern = false;
 const zeigeKatalog = () => {
   const teile = [], a = alle();
+  if (wohl.length) teile.push(['wohl', 'Du brauchst vermutlich', wohl.map(artikel).filter(Boolean)]);
   if (zuletzt.length) teile.push(['zuletzt', 'Zuletzt gekauft', zuletzt.map(artikel).filter(Boolean)]);
   if (blaettern) for (const i of ordnung()) { const h = a.filter(x => x.abt === i); if (h.length) teile.push([i, ABT[i].name, h]); }
   $('#regale').innerHTML = teile.map(([i, n, h]) => `<section id="r-${i}"><h2>${esc(n)}</h2><div class="gitter">${h.map(x => kachel(x)).join('')}</div></section>`).join('') + (blaettern ? '' : '<button type="button" id="alleartikel">Alle Artikel durchblättern</button>');
@@ -363,7 +379,7 @@ const zeige = was => {
   const kat = was === 'katalog', neben = was !== 'liste';
   if (ansicht === 'liste') listeOben = scrollY;
   ansicht = was; if (neben) raeumen(true);
-  if (kat) { zuletzt = Object.entries(posten()).filter(([i, p]) => p.g && !p.an && !S.eigene[i]?.angebot).sort((a, b) => b[1].g - a[1].g).slice(0, 12).map(x => x[0]); }
+  if (kat) { wohl = vermutlich(); zuletzt = Object.entries(posten()).filter(([i, p]) => !wohl.includes(i) && p.g && !p.an && !S.eigene[i]?.angebot).sort((a, b) => b[1].g - a[1].g).slice(0, 12).map(x => x[0]); }
   for (const a of ['liste', 'katalog', 'angebote']) $('#' + a).hidden = a !== was;
   $('#zaehler').hidden = !neben; $('#zuangeboten').hidden = neben;
   $('#haupt').textContent = neben ? 'Fertig' : 'Artikel hinzufügen';
