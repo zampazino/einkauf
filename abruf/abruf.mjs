@@ -20,21 +20,22 @@ const aldiWoche = async (mo, endungen) => {
   const {kw, jahr} = woche(mo); let basis, spreads;
   for (const e of endungen) try { basis = `https://prospekt.aldi-sued.de/kw${kw}-${jahr}-${e}`; spreads = await (await hole(basis + '/spreads.json')).json(); break; } catch (f) { console.log(String(f)); await warte(1000); }
   if (!spreads) return [];
-  const liste = new Map(); let s = 1;
+  const liste = new Map(); let s = 1, fehlt = 0, seiten = 0;
   for (const sp of spreads) {
     const n = sp.pages.length, seite = n > 1 ? `${s}-${s + n - 1}` : `${s}`; s += n;
     await warte(700);
-    let h; try { h = await (await hole(`${basis}/page/${seite}/hotspots_data.json`)).json(); } catch (f) { console.log(String(f)); continue; }
+    let h;
+    for (let v = 0; v < 3 && !h; v++) try { h = await (await hole(`${basis}/page/${seite}/hotspots_data.json`)).json(); } catch (f) { console.log(String(f)); await warte(3000); }
+    seiten++; if (!h) { fehlt++; continue; }
     for (const p of h.flatMap(x => x.products || [])) {
       if (!p.price && !p.discountedPrice) continue;
       const [t, m] = (String(p.customLabel1 || '').match(/^(\d+)\.(\d+)\./) || []).slice(1).map(Number);
       let ab = mo; if (t) for (let i = -7; i < 7; i++) { const d = plus(mo, i); if (d.getUTCDate() === t && d.getUTCMonth() + 1 === m) ab = d; }
       const neu = zahl(p.discountedPrice || p.price), alt = p.discountedPrice ? zahl(p.price) : 0;
-      if (!p.customLabel2) console.log('ohne Menge:', p.title, neu, p.description, p.customLabel8, p.customLabel9);
-      liste.set(p.webshopIdentifier || p.title + neu, {m: 'aldi', n: p.title.replace(/®/g, '').trim(), ...(p.brand && !p.title.toLowerCase().includes(p.brand.toLowerCase()) ? {b: titel(p.brand)} : {}), g: menge(String(p.customLabel2 || (/^je (Stück|Paar|kg|Bund|Kiste)/.test(p.customLabel8) ? p.customLabel8 : /^kg-Preis/.test(p.customLabel9 || '') && zahl(p.customLabel9.match(/[\d.,]+/)?.[0]) === neu ? '1 kg' : ''))), p: neu, ...(alt > neu ? {a: alt} : {}), t: p.productType || '', ab: iso(ab), bis: iso(plus(mo, 5))});
+      liste.set(p.webshopIdentifier || p.title + neu, {m: 'aldi', n: p.title.replace(/®/g, '').trim(), ...(p.brand && !p.title.toLowerCase().includes(p.brand.toLowerCase()) ? {b: titel(p.brand)} : {}), g: menge(String(p.customLabel2 || (/^je (Stück|Paar|kg|Bund|Kiste)/.test(p.customLabel8) ? p.customLabel8 : /^kg-Preis/.test(p.customLabel9 || '') && zahl(p.customLabel9.match(/[\d.,]+/)?.[0]) === neu ? '1 kg' : p.description?.match(/z\. B\. ([\d.]+ k?g)/)?.[1].replace(/^/, 'ca. ') || ''))), p: neu, ...(alt > neu ? {a: alt} : {}), t: p.productType || '', ab: iso(ab), bis: iso(plus(mo, 5))});
     }
   }
-  console.log(`Aldi KW ${kw}: ${liste.size}`);
+  console.log(`Aldi KW ${kw}: ${liste.size} Angebote auf ${seiten} Doppelseiten, ${fehlt} nicht lesbar`);
   return [...liste.values()];
 };
 
