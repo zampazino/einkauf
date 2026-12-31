@@ -61,7 +61,7 @@ h2,h3,p{margin:0}
 .oben label{color:#DCC8E2;font-size:15px;white-space:nowrap}
 #ziel{max-width:44%;height:44px;padding:0 8px;border:0;border-radius:12px;background:var(--aub2);color:#fff;font-weight:600;text-overflow:ellipsis}
 #maerkte{display:flex;gap:4px;margin-top:4px;padding:3px;border-radius:14px;background:var(--aub2)}
-#wochen:not([hidden]){display:flex;gap:20px;padding:0 4px}#wochen button{min-height:44px;color:#fff;font-weight:600;opacity:.8}#wochen button[aria-pressed=true]{opacity:1;box-shadow:inset 0 -3px var(--gelb,#F7D63F)}
+#auswahl,#wochen:not([hidden]){display:flex;gap:20px;padding:0 4px}#auswahl small{font-size:14px;font-weight:400;font-variant-numeric:tabular-nums}#auswahl button,#wochen button{min-height:44px;color:#fff;font-weight:600;opacity:.8}#auswahl button[aria-pressed=true],#wochen button[aria-pressed=true]{opacity:1;box-shadow:inset 0 -3px var(--gelb,#F7D63F)}
 #maerkte button{flex:1 0 auto;padding:0 6px;min-height:44px;border-radius:11px;color:#fff;font-weight:600}
 #maerkte button[aria-pressed=true]{background:#fff;color:#24142A}
 #tafel section{padding:14px 12px 2px}#tafel h2{font-size:17px;font-weight:700;margin:0 4px 6px}
@@ -124,3 +124,4 @@ dialog input,dialog select{width:100%;height:48px;padding:0 14px;border:1.5px so
 #do-liste button{width:52px;height:46px;display:grid;place-items:center;touch-action:none;cursor:grab;color:var(--leise)}
 #do-liste li.zieht{background:var(--flaeche);border-radius:12px;box-shadow:0 4px 16px #1b062240;position:relative;z-index:1}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.kopf:has(#sprung2[hidden]){padding-bottom:10px}

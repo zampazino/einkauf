@@ -201,7 +201,7 @@ const GRUPPEN = [[/^TK |Tiefkühl/, 'tk'], [/^(Obst|Gemüse) - /, 'obst'], [/Rie
   [/^(Käse|Joghurt|Milch|Eier)|Käsetheke|^Gekühlte Feinkost/, 'milch'], [/fleisch|Wurst|Geflügel|Fisch|Metzgerei/i, 'fleisch'], [/Tee|Kaffee|Cerealien|Aufstrich/, 'fruehstueck'], [/Fruchtsäfte|getränke|Sekt|Wein|Bier|Spirit|Wasser/i, 'getraenke'],
   [/^Dressings|Gewürze/, 'wuerze'], [/^Backen|Backzutaten/, 'backen'], [/Nährmittel|Konserven|Teigwaren|Reis|Suppen|Fertiggerichte/, 'vorrat'], [/^(Wasch-|Folien|Papier)/, 'haushalt'], [/pflege|Kosmetik|Hygiene|Baby/i, 'drogerie'], [/^Tier|Hund|Katze/, 'tier'], [/^(Haushaltsartikel|Heimtex|Schuhe|Uhren|Brillen|Textil|Bekleidung|Elektro|Möbel|Spiel|Garten|Werkzeug)/, 'sonst']];
 // Wörter in Angebotsnamen, die der Katalog nicht oder falsch einordnet
-const WOERTER = [[/feuerwerk|raketen|wunderkerze|single-shots|(batterie|vulkan|sortiment) "/i, 'sonst', 'fireworks'], [/leuchte|station|lesehilfe|boots|matte\b|boxen\b|dosen-set|aufbewahrung|behälter/i, 'sonst', ''], [/radicchio/i, 'obst', 'um-8a3f86-leafy-green'], [/pastinake|steckrübe|petersilienwurzel/i, 'obst', 'basket'], [/passata/i, 'vorrat', 'dose-c93a2e-tomato'], [/häppchen/i, 'milch', 'cheese-wedge'], [/antipasti|oliven\b/i, 'milch', 'olive'], [/kirschpaprika|peperoni/i, 'milch', 'hot-pepper'], [/ketchup/i, 'wuerze', 'flasche-c93a2e-tomato'], [/öl\b/i, 'wuerze', 'flasche-8a9a2e-olive'],
+const WOERTER = [[/feuerwerk|raketen|wunderkerze|single-shots|(batterie|vulkan|sortiment) "/i, 'sonst', 'fireworks'], [/leuchte|station|lesehilfe|boots|matte\b|boxen\b|dosen-set|aufbewahrung|behälter/i, 'sonst', ''], [/radicchio/i, 'obst', 'um-8a3f86-leafy-green'], [/pastinake|steckrübe|petersilienwurzel/i, 'obst', 'basket'], [/passata|passiert|(gehackte|geschälte|stückige).*tomaten/i, 'vorrat', 'dose-c93a2e-tomato'], [/häppchen/i, 'milch', 'cheese-wedge'], [/antipasti|oliven\b/i, 'milch', 'olive'], [/kirschpaprika|peperoni/i, 'milch', 'hot-pepper'], [/ketchup/i, 'wuerze', 'flasche-c93a2e-tomato'], [/öl\b/i, 'wuerze', 'flasche-8a9a2e-olive'],
   [/nektar|saft\b/i, 'getraenke', 'tetra-f08a2e-tangerine'], [/eistee/i, 'getraenke', 'cup-with-straw'], [/\b(caps|tabs)\b/i, 'haushalt', 'karton-3f6fc6-sparkles'], [/säcke|müllbeutel/i, 'haushalt', 'wastebasket'], [/bürste|fleck/i, 'haushalt', 'sprueh-3c9a8b-bathtub'], [/berliner|krapfen|donut/i, 'brot', 'doughnut'], [/taco|wrap|tortilla(?! chips)/i, 'brot', 'flatbread'], [/salam[ei]/i, 'fleisch', 'block-b23b31-pizza'], [/tempeh/i, 'milch', 'block-8db36b-beans'], [/hummus/i, 'milch', 'becher-4c9a6a-herb'], [/schmelz\b/i, 'fruehstueck', 'glas-c98a2b-peanuts'],
   [/krunchy|crunchy|kleie/i, 'fruehstueck', 'beutel-c9a05a-bowl-with-spoon'], [/instant-kaffee/i, 'fruehstueck', 'glas-6b432c-chestnut'], [/tee\b(?!-)/i, '', 'karton-5e9e5a-teapot'], [/knäcke/i, 'brot', 'karton-c98a2b-bread'], [/mandel.*drink|hafer.*drink|soja.*drink/i, 'milch', 'tetra-d8b47a-sheaf-of-rice'],
   [/pulled|braten|filet|roulade|gulasch|kasse?ler|steak|kotelett|nacken|fondueschale/i, 'fleisch', 'cut-of-meat'], [/raclette-platte/i, 'fleisch', 'cut-of-meat'], [/chicken burger/i, 'fleisch', 'hamburger'], [/hähnchen|puten|chicken/i, 'fleisch', 'poultry-leg'], [/spritz\b|amaretto|mix-getränk|hugo\b|secco/i, 'getraenke', 'cocktail-glass'], [/chardonnay|merlot|pinot|riesling|rosé?\b|rouge|sauvignon|primitivo/i, 'getraenke', 'wine-glass'], [/\bshot\b/i, 'getraenke', 'flasche-f0c23c-lemon'],
@@ -228,25 +228,44 @@ const KREUZ = '<svg viewBox="0 0 24 24" class="z"><path d="M12 5v14M5 12h14"/></
 const quelle = () => [...(typeof ABRUF === 'undefined' ? [] : ABRUF.liste), ...(S.angebote?.rewe || []).flatMap(a => a.liste.map(x => ({...x, ab: a.ab, bis: a.bis})))].filter(x => x.bis >= heute() && (markt === 'alle' || x.m === markt));
 const spaeter = x => x.ab > sonntag();
 const gueltig = () => quelle().filter(x => spaeter(x) === (woche === 'danach')).map(x => ({...x, id: angebotId(x), name: x.n, ...einsortieren(x)}));
+// Empfohlen: Grundnahrungsmittel. [Abteilung, Muster, gemeinsamer Name für gleich teure Sorten]
+const BASIS = [['obst', /./], ['brot', /brot|brötchen|baguette|toast|ciabatta|flabatta|semmel/i], ['fleisch', /hack(fleisch|\b)|(hähnchen|puten|hühner)-?\s?(brust|innen|filet|schenkel|keule|unterkeule|oberkeule|geschnetz|schnitzel)|gulasch|schnitzel|geschnetzeltes|kochschinken|lachs|forelle|kabeljau|fischfilet|suppenfleisch/i],
+  ['milch', /(voll|weide|h-|land|heu|alpen|butter|frisch)-?milch|\bmilch\b|butter\b|jogh?urt|skyr|quark\b|sahne|schmand|crème fra|frischkäse|hüttenkäse|buko|philadelphia|gouda|emmentaler|edamer|butterkäse|bergkäse|landkäse|schnittkäse|käsescheiben|reibekäse|mozzarella|\bfeta|hirtenkäse|parmesan|grana padano|(hafer|soja|mandel).*drink|tofu/i],
+  ['fruehstueck', /haferflocken|kleie|müsli|kaffee|honig\b|marmelade|konfitüre|cornflakes|krönung|prodomo|lavazza/i], ['fruehstueck', /instant-kaffee/i, 'Instant-Kaffee'],
+  ['vorrat', /nudeln|pasta\b|spaghett|fusilli|penne|ma[ck]+aroni|maccheroni|linguine|farfalle|rigatoni|tagliatelle|barilla/i, 'Nudeln'], ['vorrat', /reis\b|passata|passierte|tomaten|linsen|bohnen|kichererbsen|erbsen|\bmais|gemüsemais|couscous|bulgur|thunfisch|kokosmilch|polenta/i],
+  ['wuerze', /(oliven|raps|sonnenblumen|brat)-?öl|essig|senf\b|tomatenmark|brühe|\bsalz\b|pfeffer\b/i], ['backen', /mehl|zucker|hefe|backpulver|stärke|natron/i], ['tk', /spinat|gemüse|erbsen|beeren|brokkoli|bohnen|obst|lachs|fischfilet/i],
+  ['getraenke', /kiste.*mineralwasser/i, 'Kiste Mineralwasser'], ['getraenke', /mineralwasser/i, 'Mineralwasser']];
+const NICHT = /schoko|choco|kakao|vanille|kuchen|keks|chips|snack|riegel|crunch|raclette(?!-kartoffel|«)|fondue|platte|pizza|burger|pudding|dessert|frucht|pfirsich|cordon|paniert|mayo|spätzle|gnocchi|\beier|\bei\b|(kräuter|salz|knoblauch|erdnuss)-?butter|meggle|müllermilch|milch(reis|shake|schnitte)|eiskaffee|cappuccino|räucher|graved|bbq mini|salat-?(kit|bowl|mix)|fertig|(?<!sonnen)blume(?!nkohl)|strauß|orchidee|kalanchoe|\btopf|tulpe|\brosen\b|pflanze|smoothie/i;
+const basis = x => { const w = `${x.b || ''} ${x.n}`; return !NICHT.test(w) && BASIS.filter(y => y[0] === x.abt && y[1].test(w)).sort((a, b) => !!b[2] - !!a[2])[0]; };
+const empfohlen = l => {
+  const da = new Map();
+  for (const x of l) { const y = basis(x); if (!y) continue; const k = y[2] ? [y[2], x.m, x.b, x.g, x.p].join('|') : x.id, z = da.get(k); z ? z.push(x) : da.set(k, Object.assign([x], {titel: y[2]})); }
+  return [...da.values()].map(z => { if (z.length < 2) return z[0]; const x = {...z[0], n: z.titel, name: z.titel, sorten: z.length}; return {...x, id: angebotId(x)}; });
+};
+const nurBasis = () => S.tipps !== 0;
+const sichtbar = () => nurBasis() ? empfohlen(gueltig()) : gueltig();
 const zeile = x => { const an = !!posten()[x.id]?.an;
-  return `<button class="z2 ${an ? 'an' : ''}" data-a="${x.id}" aria-pressed="${an}" style="--f:${FARBE[x.abt]}">${bild(x)}<span class="t"><span class="n">${esc(x.n)}</span><span class="u">${esc([markt === 'alle' && MAERKTE[x.m].kurz, x.b, x.g, woche === 'jetzt' && x.ab > heute() && 'ab ' + tag(x.ab)].filter(Boolean).join(', '))}</span></span><span class="schild">${x.a ? `<s>${euro(x.a)}</s>` : ''}${euro(x.p)}</span><span class="ring" aria-hidden="true">${an ? OK : KREUZ}</span></button>`; };
+  return `<button class="z2 ${an ? 'an' : ''}" data-a="${x.id}" aria-pressed="${an}" style="--f:${FARBE[x.abt]}">${bild(x)}<span class="t"><span class="n">${esc(x.n)}</span><span class="u">${esc([markt === 'alle' && MAERKTE[x.m].kurz, x.b, x.g, x.sorten && `${x.sorten} Sorten`, woche === 'jetzt' && x.ab > heute() && 'ab ' + tag(x.ab)].filter(Boolean).join(', '))}</span></span><span class="schild">${x.a ? `<s>${euro(x.a)}</s>` : ''}${euro(x.p)}</span><span class="ring" aria-hidden="true">${an ? OK : KREUZ}</span></button>`; };
 const tag = t => { const [, m, d] = t.split('-'); return `${+d}.${+m}.`; };
 const HOLEN = '<button type="button" id="holen">Rewe einfügen</button>';
 const zeigeAngebote = () => {
   const kommt = quelle().some(spaeter); if (!kommt) woche = 'jetzt';
-  const g = gueltig(), teile = ordnung().map(i => [i, g.filter(x => x.abt === i)]).filter(t => t[1].length), da = Object.keys(MAERKTE).filter(i => g.some(x => x.m === i));
+  const alles = gueltig(), tipps = empfohlen(alles), g = nurBasis() ? tipps : alles, teile = ordnung().map(i => [i, g.filter(x => x.abt === i)]).filter(t => t[1].length), da = Object.keys(MAERKTE).filter(i => g.some(x => x.m === i));
   $('#ziel').innerHTML = S.listen.map(l => `<option value="${esc(l.id)}" ${l.id === S.akt ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
   $('#maerkte').innerHTML = [['alle', 'Alle'], ...Object.entries(MAERKTE).map(([i, m]) => [i, m.name])].map(([i, n]) => `<button data-m="${i}" aria-pressed="${i === markt}">${n}</button>`).join('');
   $('#wochen').hidden = !kommt; $('#wochen').innerHTML = [['jetzt', 'Diese Woche'], ['danach', 'Nächste Woche']].map(([i, n]) => `<button data-w="${i}" aria-pressed="${i === woche}">${n}</button>`).join('');
+  $('#auswahl').innerHTML = [[1, 'Empfohlen', tipps.length], [0, 'Alle Angebote', alles.length]].map(([i, n, z]) => `<button data-e="${i}" aria-pressed="${!!i === nurBasis()}">${n} <small>${z}</small></button>`).join('');
+  $('#sprung2').hidden = nurBasis();
   $('#sprung2').innerHTML = teile.map(([i]) => `<button data-r="${i}">${esc(ABT[i].name)}</button>`).join('');
   const holen = markt === 'alle' || markt === 'rewe' ? HOLEN : '';
   $('#tafel').innerHTML = teile.length ? `<div class="zeit"><span>${da.map(i => { const l = g.filter(x => x.m === i), ab = l.map(x => x.ab).sort()[0]; return `${MAERKTE[i].name} ${woche === 'danach' ? `ab ${tag(ab)}` : `bis ${tag(l.map(x => x.bis).sort().at(-1))}`}`; }).join(', ')}</span>${holen}</div>`
     + teile.map(([i, h]) => `<section id="o-${i}"><h2>${esc(ABT[i].name)}</h2>${h.map(zeile).join('')}</section>`).join('')
+    : alles.length ? `<div class="leer"><h2>Keine Empfehlungen</h2><p>Unter den aktuellen Angeboten sind hier keine Grundnahrungsmittel.</p>${holen}</div>`
     : `<div class="leer"><h2>Gerade keine Angebote</h2><p>${markt === 'rewe' ? 'Öffne deine Rewe-Angebotsseite in Safari, starte den Kurzbefehl und füge das Ergebnis hier ein.' : 'Neue Angebote erscheinen hier, sobald der Markt sie veröffentlicht.'}</p>${holen}</div>`;
   markiere();
 };
 const angebotTippen = id => {
-  const x = gueltig().find(y => y.id === id); if (!x) return;
+  const x = sichtbar().find(y => y.id === id); if (!x) return;
   const l = posten(), p = l[id];
   if (p?.an) { p.an = 0; melde(`${x.n} von der Liste genommen`, 'Rückgängig', () => { p.an = 1; sichern(); neuZeichnen(); }); }
   else {
@@ -258,6 +277,7 @@ const angebotTippen = id => {
 };
 $('#tafel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) angebotTippen(b.dataset.a); });
 $('#maerkte').addEventListener('click', e => { const m = e.target.dataset.m; if (m) { markt = m; zeigeAngebote(); scrollTo(0, 0); } });
+$('#auswahl').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (b) { S.tipps = +b.dataset.e; sichern(); zeigeAngebote(); scrollTo(0, 0); } });
 $('#wochen').addEventListener('click', e => { const w = e.target.dataset.w; if (w) { woche = w; zeigeAngebote(); scrollTo(0, 0); } });
 $('#ziel').onchange = e => { S.akt = e.target.value; sichern(); meldungWeg(); zeigeAngebote(); zaehle(); };
 /* Ergebnis des Kurzbefehls lesen: [Kategorie, Überschrift, ganzer Text] je Angebot */
