@@ -1,0 +1,18 @@
+name: Test
+on:
+  push:
+    paths: ['.github/workflows/test.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          A='einkauf-privat/1.0 (+https://github.com/zampazino/einkauf)'
+          for i in 1 2 3 4 5; do for e in op-mp op; do curl -sS -D k.txt -A "$A" -o s.json https://prospekt.aldi-sued.de/kw53-26-$e/spreads.json; python3 -c "
+          import json
+          try:
+              s=json.load(open('s.json'));print('XX $e',len(s),sum(len(x['pages']) for x in s),s[1]['pages'][0]['images']['at200'][:40])
+          except Exception as f: print('XX $e',open('s.json').read()[:80])"; grep -iE '^(age|x-cache|cache-control|etag|last-mod|vary|location)' k.txt | tr '\r\n' '  '; echo; sleep 4; done; done
