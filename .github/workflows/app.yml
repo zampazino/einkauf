@@ -31,5 +31,12 @@ jobs:
       - if: steps.pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with: {path: seite}
-      - if: steps.pages.outcome == 'success'
+      - id: erster
+        if: steps.pages.outcome == 'success'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      # GitHub findet das eben Hochgeladene manchmal noch nicht
+      - if: steps.erster.outcome == 'failure'
+        run: sleep 45
+      - if: steps.erster.outcome == 'failure'
         uses: actions/deploy-pages@v4
