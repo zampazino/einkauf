@@ -136,13 +136,15 @@ const setze = (id, menge) => {
   p.an = 1; if (menge) p.m = menge;
   sichern(); return war;
 };
+// Beim Hinzufügen steht das Suchfeld im Mittelpunkt, der ganze Katalog geht nur auf Wunsch auf
+let blaettern = false;
 const zeigeKatalog = () => {
   const teile = [], a = alle();
   if (zuletzt.length) teile.push(['zuletzt', 'Zuletzt gekauft', zuletzt.map(artikel).filter(Boolean)]);
-  for (const i of ordnung()) { const h = a.filter(x => x.abt === i); if (h.length) teile.push([i, ABT[i].name, h]); }
-  $('#regale').innerHTML = teile.map(([i, n, h]) => `<section id="r-${i}"><h2>${esc(n)}</h2><div class="gitter">${h.map(x => kachel(x)).join('')}</div></section>`).join('');
+  if (blaettern) for (const i of ordnung()) { const h = a.filter(x => x.abt === i); if (h.length) teile.push([i, ABT[i].name, h]); }
+  $('#regale').innerHTML = teile.map(([i, n, h]) => `<section id="r-${i}"><h2>${esc(n)}</h2><div class="gitter">${h.map(x => kachel(x)).join('')}</div></section>`).join('') + (blaettern ? '' : '<button type="button" id="alleartikel">Alle Artikel durchblättern</button>');
   $('#sprung').innerHTML = teile.map(([i, n]) => `<button data-r="${i}">${esc(n)}</button>`).join('');
-  $('#sprung').hidden = false; markiere();
+  $('#sprung').hidden = !blaettern; markiere();
 };
 const finde = q => {
   const n = norm(q), st = stamm(n), r = [];
@@ -209,6 +211,7 @@ const markiere = () => {
   n.scrollTo({left: b.offsetLeft - n.offsetLeft - 16});
 };
 
+$('#regale').addEventListener('click', e => { if (e.target.id !== 'alleartikel') return; blaettern = true; $('#suche').blur(); zeigeKatalog(); scrollTo(0, 0); });
 $('#streifen').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) oeffne(b.dataset.id); });
 
 /* ---------- Ansicht Angebote ---------- */
@@ -365,11 +368,11 @@ const zeige = was => {
   $('#zaehler').hidden = !neben; $('#zuangeboten').hidden = neben;
   $('#haupt').textContent = neben ? 'Fertig' : 'Artikel hinzufügen';
   meldungWeg();
-  if (kat) { $('#suche').value = ''; suche(); zaehle(); scrollTo(0, 0); markiere(); } else if (neben) { treffer = null; zeigeAngebote(); zaehle(); scrollTo(0, 0); markiere(); } else { treffer = null; zeigeListe(); scrollTo(0, listeOben); }
+  if (kat) { blaettern = false; $('#suche').value = ''; suche(); zaehle(); scrollTo(0, 0); markiere(); } else if (neben) { treffer = null; zeigeAngebote(); zaehle(); scrollTo(0, 0); markiere(); } else { treffer = null; zeigeListe(); scrollTo(0, listeOben); }
 };
 const neuZeichnen = () => { if (ansicht === 'liste') zeigeListe(); else if (ansicht === 'angebote') { zeigeAngebote(); zaehle(); } else { treffer ? suche() : zeigeKatalog(); zaehle(); } };
 $('#haupt').onclick = () => {
-  if (ansicht === 'liste') { zeige('katalog'); tief = true; location.hash = 'hinzufuegen'; }
+  if (ansicht === 'liste') { zeige('katalog'); tief = true; location.hash = 'hinzufuegen'; $('#suche').focus({preventScroll: true}); }
   else { zeige('liste'); if (tief) { tief = false; history.back(); } }
 };
 $('#zuangeboten').onclick = () => { zeige('angebote'); tief = true; location.hash = 'angebote'; };
@@ -539,7 +542,7 @@ if (location.hostname.endsWith('github.io')) {
   const pruefe = async () => {
     try {
       const r = await fetch('stand.txt?' + Date.now(), {cache: 'no-store'}), neu = r.ok && (await r.text()).trim();
-      if (!neu || neu === stand || sessionStorage.getItem('geladen') === neu || document.querySelector('dialog[open]') || $('#suche').value) return;
+      if (!neu || neu === stand || sessionStorage.getItem('geladen') === neu || document.querySelector('dialog[open]') || ansicht !== 'liste') return;
       sessionStorage.setItem('geladen', neu); location.reload();
     } catch {}
   };
