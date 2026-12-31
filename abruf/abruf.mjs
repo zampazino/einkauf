@@ -16,7 +16,7 @@ const woche = mo => { const d = plus(mo, 3), j = d.getUTCFullYear(); return {kw:
 const titel = s => s.toLowerCase().replace(/(^|[\s\-/’'.&(])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/([’'])(\p{Lu})(?=\s|$)/gu, (_, a, b) => a + b.toLowerCase()).replace(/ \/ /g, ', ').replace(/(?<!\p{L})\p{L}[bcdfghj-np-tvwxz]{1,3}(?!\p{L})/gu, w => w.toUpperCase());
 // „je 2 x 75 g = 150- bzw. 2 x 125 g = 250-g-Packung“ wird „150 bzw. 250 g“, „je 6 x 0,75 l = 4,5-l-Flasche“ wird „6 x 0,75 l“
 const menge = s => s.replace(/^je\s+/, '').replace(/(\d+ x [\d,]+ l) = [\d,]+-l-[\wäöüß]+/g, '$1').replace(/\d+ x [\d,]+ (?:k?g|m?l) = /g, '').replace(/-(k?g|m?l)-[\wäöüß]+/g, ' $1').replace(/(\d)-(?=[\s,])/g, '$1').trim();
-// Für eine Woche gibt es oft zwei Fassungen, eine lange („op“) und eine gekürzte („op-mp“). Beide zusammen sind vollständig, bei Doppeltem gilt die zuerst genannte
+// Die laufende Woche steht unter „op-mp“, die nächste unter „op“. Es gilt die erste erreichbare Fassung: Zurückgezogene liefern manche Zwischenspeicher noch aus
 const aldiWoche = async (mo, endungen) => {
   const {kw, jahr} = woche(mo), liste = new Map(); let fehlt = 0, seiten = 0;
   for (const e of endungen) {
@@ -36,6 +36,7 @@ const aldiWoche = async (mo, endungen) => {
       const k = p.webshopIdentifier || p.title + neu; if (!liste.has(k)) liste.set(k, {m: 'aldi', n: p.title.replace(/®/g, '').trim(), ...(p.brand && !p.title.toLowerCase().includes(p.brand.toLowerCase()) ? {b: titel(p.brand)} : {}), g: menge(String(p.customLabel2 || (/^je (Stück|Paar|kg|Bund|Kiste)/.test(p.customLabel8) ? p.customLabel8 : /^kg-Preis/.test(p.customLabel9 || '') && zahl(p.customLabel9.match(/[\d.,]+/)?.[0]) === neu ? '1 kg' : p.description?.match(/z\. B\. ([\d.]+ k?g)/)?.[1].replace(/^/, 'ca. ') || ''))), p: neu, ...(alt > neu ? {a: alt} : {}), t: p.productType || '', ab: iso(ab), bis: iso(plus(mo, 5))});
     }
   }
+  break;
   }
   console.log(`Aldi KW ${kw}: ${liste.size} Angebote auf ${seiten} Doppelseiten, ${fehlt} nicht lesbar`);
   return [...liste.values()];
