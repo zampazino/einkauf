@@ -521,7 +521,9 @@ $('#haupt').onclick = () => {
   else { zeige('liste'); if (tief) { tief = false; history.back(); } }
 };
 $('#zuangeboten').onclick = () => { zeige('angebote'); tief = true; location.hash = 'angebote'; };
-addEventListener('hashchange', () => { const z = {'#hinzufuegen': 'katalog', '#angebote': 'angebote'}[location.hash] || 'liste'; if (z === 'liste') tief = false; zeige(z); });
+addEventListener('hashchange', () => {
+  const r = uebergabe(); if (r) { history.replaceState(null, '', location.pathname + location.search); document.querySelectorAll('dialog[open]').forEach(d => d.close()); zeige('katalog'); return oeffneRezept(r); }
+  const z = {'#hinzufuegen': 'katalog', '#angebote': 'angebote'}[location.hash] || 'liste'; if (z === 'liste') tief = false; zeige(z); });
 
 /* ---------- Meldung ---------- */
 let mUhr = 0;
@@ -839,9 +841,16 @@ addEventListener('visibilitychange', wachbleiben);
 
 /* ---------- Start ---------- */
 $('#sprite').innerHTML = Object.entries(SYMBOLE).map(([k, v]) => `<symbol id="s-${k}" viewBox="0 0 32 32">${v}</symbol>`).join('');
+// Das Lesezeichen für Android übergibt Zutaten in der Adresse: …/#rezept=Text. Auf die Liste kommt erst etwas, wenn du die Vorschau bestätigst
+const uebergabe = () => {
+  if (!location.hash.startsWith('#rezept=')) return '';
+  try { return decodeURIComponent(location.hash.slice(8)).slice(0, 12000); } catch { return ''; }
+};
+const mitgebracht = uebergabe();
 if (location.hash) try { history.replaceState(null, '', location.pathname + location.search); } catch {}
 $('#haupt').textContent = 'Artikel hinzufügen';
 zeigeListe();
+if (mitgebracht) { zeige('katalog'); oeffneRezept(mitgebracht); }
 if (location.hostname.endsWith('github.io')) {
   navigator.serviceWorker?.register('sw.js').catch(() => {});
   navigator.storage?.persist?.().catch(() => {});
@@ -852,7 +861,7 @@ if (location.hostname.endsWith('github.io')) {
   const pruefe = async () => {
     try {
       const r = await fetch('stand.txt?' + Date.now(), {cache: 'no-store'}), neu = r.ok && (await r.text()).trim();
-      if (!neu || neu === stand || sessionStorage.getItem('geladen') === neu || document.querySelector('dialog[open]') || ansicht !== 'liste') return;
+      if (!neu || neu === stand || sessionStorage.getItem('geladen') === neu || document.querySelector('dialog[open]') || ansicht !== 'liste' || mitgebracht && Date.now() - fort < 6e4) return;
       sessionStorage.setItem('geladen', neu); location.reload();
     } catch {}
   };

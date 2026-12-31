@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Rezept-Lesezeichen für Android</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#3E1A48">
+<link rel="stylesheet" href="stil.css">
+<style>
+body{padding-bottom:40px}.anl{max-width:560px;margin:0 auto;padding:18px 16px}.anl h2{font-size:20px;margin:28px 0 6px}.anl ol{padding-left:24px;margin:0}.anl li{margin-bottom:10px;line-height:1.4}.anl p{line-height:1.4}.anl .gelb{width:100%;margin:12px 0 4px}#ok{min-height:24px;margin:0;font-weight:600}
+</style>
+</head>
+<body>
+<header class="kopf"><h1>Rezepte übernehmen</h1></header>
+<main class="anl">
+<p>Dieses Lesezeichen holt auf Android die Zutaten der geöffneten Rezeptseite in den Einkaufszettel, zum Beispiel von Chefkoch.</p>
+<h2>Einmal einrichten</h2>
+<ol>
+<li>Öffne diese Seite in <b>Chrome</b> und tippe hier:<button type="button" id="kopieren" class="gelb">Lesezeichen kopieren</button><p id="ok" role="status"></p></li>
+<li>Tippe in Chrome auf die drei Punkte und dann auf den <b>Stern</b>. Damit speicherst du diese Seite als Lesezeichen.</li>
+<li>Tippe unten auf <b>„Bearbeiten“</b>. Ist der Hinweis schon weg, findest du das Lesezeichen unter den drei Punkten.</li>
+<li>Ändere den Namen in <b>Zettel</b>.</li>
+<li>Lösche die Adresse, setze das Kopierte ein und gehe zurück.</li>
+</ol>
+<h2>Bei jedem Rezept</h2>
+<ol>
+<li>Öffne das Rezept in Chrome. Aus der Chefkoch-App geht das so: Link kopieren und in die Adresszeile von Chrome einsetzen.</li>
+<li>Tippe in die Adresszeile und schreibe <b>Zettel</b>.</li>
+<li>Tippe auf den Vorschlag mit dem <b>Stern</b>. Der Einkaufszettel öffnet sich mit der Vorschau.</li>
+</ol>
+</main>
+<script>
+const LESEZEICHEN = "javascript:(()=>{var%20kurz%20=%20s%20=>%20(s%20||%20%22%22).replace(/%5Cs+/g,%20%22%20%22).trim();%20var%20rein%20=%20s%20=>%20kurz(new%20DOMParser().parseFromString(String(s),%20%22text/html%22).body.textContent);%20var%20rezept%20=%20null,%20zeilen%20=%20[];%20var%20suche%20=%20o%20=>%20{%20if%20(!o%20||%20typeof%20o%20!=%20%22object%22%20||%20rezept)%20return;%20if%20(Array.isArray(o))%20{%20o.forEach(suche);%20return;%20}%20if%20([].concat(o[%22@type%22]%20||%20[]).indexOf(%22Recipe%22)%20>=%200%20&&%20(o.recipeIngredient%20||%20o.ingredients))%20{%20rezept%20=%20o;%20return;%20}%20Object.keys(o).forEach(k%20=>%20suche(o[k]));%20};%20document.querySelectorAll('script[type=%22application/ld+json%22]').forEach(s%20=>%20{%20try%20{%20suche(JSON.parse(s.textContent));%20}%20catch%20(e)%20{}%20});%20if%20(rezept)%20zeilen%20=%20[].concat(rezept.recipeIngredient%20||%20rezept.ingredients).map(rein);%20if%20(!zeilen.length)%20document.querySelectorAll('[itemprop=recipeIngredient],%20[itemprop=ingredients],%20table[class*=ingredient]%20tr,%20[class*=ingredient]%20li,%20[class*=zutat]%20li').forEach(e%20=>%20zeilen.push(kurz(e.innerText)));%20zeilen%20=%20zeilen.filter((z,%20i)%20=>%20z%20&&%20zeilen.indexOf(z)%20==%20i);%20if%20(zeilen.length)%20{%20var%20p%20=%20rezept%20&&%20[].concat(rezept.recipeYield%20||%20%22%22).map(String).join(%22%20%22).match(/%5Cd+/);%20location.href%20=%20%22https://zampazino.github.io/einkauf/%23rezept=%22%20+%20encodeURIComponent((p%20?%20%22Zutaten%20f%C3%BCr%20%22%20+%20p[0]%20+%20%22%20Portionen%5Cn%22%20:%20%22Zutaten%5Cn%22)%20+%20zeilen.join(%22%5Cn%22));%20}%20else%20alert(%22Auf%20dieser%20Seite%20habe%20ich%20keine%20Zutaten%20gefunden.%22);})()";
+document.querySelector('#kopieren').onclick = async () => {
+  try { await navigator.clipboard.writeText(LESEZEICHEN); document.querySelector('#ok').textContent = 'Kopiert. Weiter mit Schritt 2.'; }
+  catch { document.querySelector('#ok').textContent = 'Das hat nicht geklappt. Öffne die Seite direkt in Chrome.'; }
+};
+</script>
+</body>
+</html>
