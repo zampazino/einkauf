@@ -132,6 +132,7 @@ let zuletzt = [];
 const setze = (id, menge) => {
   const l = posten(), p = l[id] ||= {m: '', z: ''}, war = p.an;
   if (!war) { if (p.g > Date.now() - 432e5) { p.g = p.vor; zaehleKauf(id, -1); } else p.m = ''; } // Versehentlich abgehakt: Menge behalten
+  if (!war) p.h = Date.now();
   p.an = 1; if (menge) p.m = menge;
   sichern(); return war;
 };
@@ -187,7 +188,17 @@ const herunter = id => {
   const p = posten()[id]; p.an = 0; sichern(); zaehle();
   melde(`${artikel(id).name} von der Liste genommen`, 'Rückgängig', () => { p.an = 1; sichern(); neuZeichnen(); });
 };
-const zaehle = () => { const n = offene().length; $('#zaehler').textContent = n ? `${n} auf der Liste` : 'Liste leer'; };
+const zaehle = () => { const n = offene().length; $('#zaehler').textContent = n ? `${n} auf der Liste` : 'Liste leer'; zeigeStreifen(); };
+// Der Einkaufszettel als Streifen unter der Suche, zuletzt Hinzugefügtes zuerst
+const zeigeStreifen = () => {
+  if (ansicht !== 'katalog') return;
+  const l = posten(), rang = ordnung(), da = offene().map(([i]) => artikel(i)).sort((a, b) => (l[b.id].h || 0) - (l[a.id].h || 0) || rang.indexOf(a.abt) - rang.indexOf(b.abt) || nachName(a, b));
+  const s = $('#streifen'), erste = s.dataset.erste;
+  $('#zettel').hidden = !da.length;
+  s.innerHTML = da.map(a => `<button data-id="${esc(a.id)}" style="--f:${FARBE[a.abt]}" aria-label="${esc([a.name, l[a.id].m].filter(Boolean).join(', '))}, bearbeiten">${bild(a)}<span>${esc(a.name)}</span></button>`).join('');
+  if (da[0]?.id !== erste) s.scrollLeft = 0;
+  s.dataset.erste = da[0]?.id || '';
+};
 const markiere = () => {
   if (ansicht === 'liste' || treffer) return;
   const kat = ansicht === 'katalog', n = $(kat ? '#sprung' : '#sprung2'), rand = $(`#${ansicht} .kopf`).getBoundingClientRect().bottom + 30; let akt = null;
@@ -197,6 +208,8 @@ const markiere = () => {
   n.querySelectorAll('button').forEach(x => x.setAttribute('aria-current', x === b));
   n.scrollTo({left: b.offsetLeft - n.offsetLeft - 16});
 };
+
+$('#streifen').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) oeffne(b.dataset.id); });
 
 /* ---------- Ansicht Angebote ---------- */
 const MAERKTE = {aldi: {name: 'Aldi Süd', kurz: 'Aldi'}, rewe: {name: 'Rewe', kurz: 'Rewe'}, ebl: {name: 'Ebl', kurz: 'Ebl'}};
