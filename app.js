@@ -49,10 +49,10 @@ const einordnen = name => {
   const n = norm(name);
   if (/^(tk|tiefkuhl)/.test(n)) return {abt: 'tk'};
   const woerter = n.split(/[\s-]+/).filter(Boolean), quellen = ARTIKEL.flatMap(a => [a.name, ...(a.auch || [])].map(x => [norm(x), a]));
-  for (const w of woerter) { const t = quellen.find(([q]) => q === w || stamm(q) === stamm(w)); if (t) return {abt: t[1].abt, sym: t[1].sym}; }
+  for (const w of woerter) { const t = quellen.find(([q]) => q === w || stamm(q) === stamm(w)); if (t) return {abt: t[1].abt, sym: t[1].sym, art: t[1].id}; }
   for (const w of [...woerter].reverse()) {
     let best = null, l = 2;
-    for (const [q, a] of quellen) for (const v of [q, stamm(q)]) if (v.length > l && (w.endsWith(v) || stamm(w).endsWith(v))) { best = {abt: a.abt, sym: a.sym}; l = v.length; }
+    for (const [q, a] of quellen) for (const v of [q, stamm(q)]) if (v.length > l && (w.endsWith(v) || stamm(w).endsWith(v))) { best = {abt: a.abt, sym: a.sym, art: a.id}; l = v.length; }
     for (const [abt, e] of Object.entries(ENDUNGEN)) for (const v of e.split(' ').map(norm)) if (v.length > l && w.endsWith(v) || v === 'ol' && !best && w.endsWith('ol')) { best = {abt}; l = v.length; }
     if (best) return best;
   }
@@ -66,6 +66,11 @@ const zerlegen = t => {
   m = t.match(hinten); if (m) return {menge: m[2] + (m[3] && m[3].toLowerCase() !== 'x' ? ' ' + m[3] : ''), name: m[1]};
   return {menge: '', name: t};
 };
+
+// Zählt, was abgehakt wird. Ab drei Käufen gehört der Artikel zu den Empfehlungen
+const OFT = 3;
+const merkname = a => KAT[a.id] ? a.id : einordnen(a.name).art || 'n:' + norm(a.name);
+const zaehleKauf = (id, d) => { const a = artikel(id); if (!a) return; const k = merkname(a), n = ((S.oft ||= {})[k] || 0) + d; if (n > 0) S.oft[k] = n; else delete S.oft[k]; };
 
 /* ---------- Kacheln ---------- */
 const euro = p => p.toFixed(2).replace('.', ',') + ' €';
@@ -113,8 +118,8 @@ const raeumen = sofort => {
 };
 const abhaken = id => {
   const p = posten()[id], a = artikel(id);
-  if (fertig.has(id)) { fertig.delete(id); p.an = 1; p.g = p.vor; meldungWeg(); }
-  else { fertig.add(id); p.an = 0; p.vor = p.g; p.g = Date.now(); melde(`${a.name} erledigt`, 'Rückgängig', () => { fertig.delete(id); p.an = 1; p.g = p.vor; sichern(); zeigeListe(); }); }
+  if (fertig.has(id)) { fertig.delete(id); p.an = 1; p.g = p.vor; zaehleKauf(id, -1); meldungWeg(); }
+  else { fertig.add(id); p.an = 0; p.vor = p.g; p.g = Date.now(); zaehleKauf(id, 1); melde(`${a.name} erledigt`, 'Rückgängig', () => { if (p.an) return; fertig.delete(id); p.an = 1; p.g = p.vor; zaehleKauf(id, -1); sichern(); zeigeListe(); }); }
   sichern();
   const k = document.querySelector(`#weg [data-id="${CSS.escape(id)}"]:not([data-v])`), f = fertig.has(id);
   k?.classList.toggle('fertig', f); k?.setAttribute('aria-pressed', f);
@@ -126,7 +131,7 @@ const abhaken = id => {
 let zuletzt = [];
 const setze = (id, menge) => {
   const l = posten(), p = l[id] ||= {m: '', z: ''}, war = p.an;
-  if (!war) { if (p.g > Date.now() - 432e5) p.g = p.vor; else p.m = ''; } // Versehentlich abgehakt: Menge behalten
+  if (!war) { if (p.g > Date.now() - 432e5) { p.g = p.vor; zaehleKauf(id, -1); } else p.m = ''; } // Versehentlich abgehakt: Menge behalten
   p.an = 1; if (menge) p.m = menge;
   sichern(); return war;
 };
@@ -214,11 +219,11 @@ const einsortieren = x => {
   if (x.w) return x.s ? {abt: x.w, sym: x.s} : {...einordnen(x.n), abt: x.w};
   const k = [x.n, x.t, !!x.b].join('|'); if (sortiert.has(k)) return sortiert.get(k);
   // Obst mit Markennamen ist bei Ebl Tiefkühlware, frisches steht dort ohne Marke
-  const e = einordnen(x.n), w = WOERTER.find(y => y[0].test(x.n)), g = !w && x.m === 'ebl' && x.b && e.abt === 'obst' && !x.t ? 'tk' : GRUPPEN.find(y => y[0].test(x.t || ''))?.[1];
+  const e = einordnen(x.n), art = e.art, w = WOERTER.find(y => y[0].test(x.n)), g = !w && x.m === 'ebl' && x.b && e.abt === 'obst' && !x.t ? 'tk' : GRUPPEN.find(y => y[0].test(x.t || ''))?.[1];
   // Der Name schlägt eine unpassende Gruppe, etwa Butter unter „Waschmittel“
   const abt = g && !(g === 'haushalt' && !w && e.sym && !['haushalt', 'drogerie', 'sonst'].includes(e.abt)) && !(g === 'haushalt' && w?.[1] === 'milch') ? g : w?.[1] || e.abt;
   const sym = w ? w[2] : e.sym && (e.abt === abt || ['obst', 'tk'].includes(abt)) ? e.sym : /Tee/.test(x.t) ? 'karton-5e9e5a-teapot' : LEICHT[abt];
-  const r = {abt, sym}; sortiert.set(k, r); return r;
+  const r = {abt, sym, art}; sortiert.set(k, r); return r;
 };
 const plusTage = (t, n) => { const d = new Date(t + 'T12:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const sonntag = () => plusTage(heute(), (7 - new Date().getDay()) % 7);
@@ -229,26 +234,37 @@ const quelle = () => [...(typeof ABRUF === 'undefined' ? [] : ABRUF.liste), ...(
 const spaeter = x => x.ab > sonntag();
 const gueltig = () => quelle().filter(x => spaeter(x) === (woche === 'danach')).map(x => ({...x, id: angebotId(x), name: x.n, ...einsortieren(x)}));
 // Empfohlen: Grundnahrungsmittel und Dinge des täglichen Bedarfs. [Abteilung, Muster, gemeinsamer Name für gleich teure Sorten]
-const BASIS = [['obst', /./], ['brot', /brot|brötchen|baguette|toast|ciabatta|flabatta|semmel/i], ['fleisch', /hack(fleisch|\b)|(hähnchen|puten|hühner)-?\s?(brust|innen|filet|schenkel|keule|unterkeule|oberkeule|geschnetz|schnitzel)|gulasch|schnitzel|geschnetzeltes|kochschinken|lachs|forelle|kabeljau|fischfilet|suppenfleisch/i],
-  ['milch', /(voll|weide|h-|land|heu|alpen|butter|frisch)-?milch|\bmilch\b|butter\b|jogh?urt|skyr|quark\b|sahne|schmand|crème fra|frischkäse|hüttenkäse|buko|philadelphia|gouda|emmentaler|edamer|butterkäse|bergkäse|landkäse|schnittkäse|käsescheiben|reibekäse|mozzarella|\bfeta|hirtenkäse|parmesan|grana padano|(hafer|soja|mandel).*drink|tofu/i],
-  ['fruehstueck', /haferflocken|kleie|müsli|kaffee|honig\b|marmelade|konfitüre|cornflakes|krönung|prodomo|lavazza/i], ['fruehstueck', /instant-kaffee/i, 'Instant-Kaffee'],
-  ['vorrat', /nudeln|pasta\b|spaghett|fusilli|penne|ma[ck]+aroni|maccheroni|linguine|farfalle|rigatoni|tagliatelle|barilla/i, 'Nudeln'], ['vorrat', /reis\b|passata|passierte|tomaten|linsen|bohnen|kichererbsen|erbsen|\bmais|gemüsemais|couscous|bulgur|thunfisch|kokosmilch|polenta/i],
-  ['wuerze', /(oliven|raps|sonnenblumen|brat)-?öl|essig|senf\b|tomatenmark|brühe|\bsalz\b|pfeffer\b/i], ['backen', /mehl|zucker|hefe|backpulver|stärke|natron/i], ['tk', /spinat|gemüse|erbsen|beeren|brokkoli|bohnen|obst|lachs|fischfilet/i],
-  ['getraenke', /kiste.*mineralwasser/i, 'Kiste Mineralwasser'], ['getraenke', /mineralwasser/i, 'Mineralwasser']];
-const NICHT = /schoko|choco|kakao|vanille|kuchen|keks|chips|snack|riegel|crunch|raclette(?!-kartoffel|«)|fondue|platte|pizza|burger|pudding|dessert|frucht|pfirsich|cordon|paniert|mayo|spätzle|gnocchi|\beier|\bei\b|(kräuter|salz|knoblauch|erdnuss)-?butter|meggle|müllermilch|milch(reis|shake|schnitte)|eiskaffee|cappuccino|räucher|graved|bbq mini|salat-?(kit|bowl|mix)|fertig|(?<!sonnen)blume(?!nkohl)|strauß|orchidee|kalanchoe|\btopf|tulpe|\brosen\b|pflanze|smoothie/i;
-const BEDARF = [0, /seife|dusch|shampoo|spülung|zahn(pasta|creme|bürste|seide)|mundspül|\bdeo|rasier|(hand|körper|gesichts)-?creme|bodylotion|sonnen(creme|milch)|watte|binden\b|tampons|slipeinlagen|pflaster|windeln|pampers|feucht(tücher|es)|taschentücher|toilettenpapier|klopapier|küchen(rolle|tücher|papier)|haushaltstücher|waschmittel|waschpulver|weichspüler|spülmittel|klarspüler|spülmaschine|geschirr|\b(tabs|caps|pods)\b|reiniger|schwämme|schwammtücher|müllbeutel|säcke|alufolie|frischhaltefolie|gefrierbeutel|backpapier|colgate|elmex|zewa|tempo\b|persil|ariel|somat|finish|pril\b|fairy|lenor/i];
+const BASIS = [['obst', /./], ['brot', /brot|\bwraps?\b|brötchen|baguette|toast|ciabatta|flabatta|semmel/i], ['fleisch', /hack(fleisch|\b)|(hähnchen|puten|hühner)-?\s?(brust|innen|filet|schenkel|keule|unterkeule|oberkeule|geschnetz|schnitzel)|gulasch|schnitzel|geschnetzeltes|kochschinken|lachs|forelle|kabeljau|fischfilet|suppenfleisch|aufschnitt|schinken|salam[ei]|wiener|lyoner|mortadella/i],
+  ['milch', /(voll|weide|h-|land|heu|alpen|butter|frisch)-?milch|\bmilch\b|butter\b|jogh?urt|skyr|quark\b|sahne|schmand|crème fra|frischkäse|hüttenkäse|buko|philadelphia|gouda|emmentaler|edamer|butterkäse|bergkäse|landkäse|schnittkäse|käsescheiben|reibekäse|mozzarella|\bfeta|hirtenkäse|parmesan|grana padano|(hafer|soja|mandel).*drink|tofu|oliven\b/i], ['milch', /tempeh/i, 'Tempeh'], ['milch', /hummus/i, 'Hummus'],
+  ['fruehstueck', /haferflocken|kleie|müsli|kaffee|honig\b|tee\b|marmelade|konfitüre|cornflakes|krönung|prodomo|lavazza/i], ['fruehstueck', /instant-kaffee/i, 'Instant-Kaffee'],
+  ['vorrat', /nudeln|pasta\b|spaghett|fusilli|penne|ma[ck]+aroni|maccheroni|linguine|farfalle|rigatoni|tagliatelle|barilla/i, 'Nudeln'], ['vorrat', /reis\b|passata|passierte|tomaten|linsen|bohnen|kichererbsen|erbsen|\bmais|gemüsemais|couscous|bulgur|thunfisch|kokosmilch|polenta|gurk(en|inis)|cornichons|oliven\b|sauerkraut|pesto/i],
+  ['wuerze', /(oliven|raps|sonnenblumen|brat)-?öl|essig|senf\b|tomatenmark|brühe|\bsalz\b|pfeffer\b|ketchup|sojaso(ß|ss)e|sojasauce|pesto|gewürz|paprikapulver|oregano|curry|zimt/i], ['suess', /(?<!erd|muskat)nüsse|nusskern|mandel|cashew|walnu|haselnu/i], ['backen', /nüsse|mandel|mehl|zucker|hefe|backpulver|stärke|natron/i], ['tk', /spinat|gemüse|erbsen|beeren|brokkoli|bohnen|obst|lachs|fischfilet|fischstäbchen/i],
+  ['getraenke', /kiste.*mineralwasser/i, 'Kiste Mineralwasser'], ['getraenke', /mineralwasser/i, 'Mineralwasser'], ['getraenke', /(apfel|orangen|direkt|trauben)-?saft/i]];
+const NICHT = /schoko|choco|kakao|vanille|kuchen|keks|chips|snack|riegel|crunch|raclette(?!-kartoffel|«)|fondue|platte|pizza|burger|pudding|dessert|frucht|pfirsich|cordon|paniert|mayo|spätzle|gnocchi|\beier|\bei\b|(kräuter|salz|knoblauch|erdnuss)-?butter|meggle|müllermilch|milch(reis|shake|schnitte)|eiskaffee|cappuccino|räucher|graved|bbq mini|salat-?(kit|bowl|mix)|fertig|(?<!sonnen)blume(?!nkohl)|strauß|gesalzen|geröstete? (nüsse|mandel|cashew)|orchidee|kalanchoe|\btopf|tulpe|\brosen\b|pflanze|smoothie/i;
+const BEDARF = [0, /seife|dusch|shampoo|spülung|zahn(pasta|creme|bürste|seide)|mundspül|\bdeo|rasier|(hand|körper|gesichts)-?creme|bodylotion|sonnen(creme|milch)|watte|binden\b|tampons|slipeinlagen|pflaster|windeln|pampers|feucht(tücher|es)|taschentücher|toilettenpapier|klopapier|küchen(rolle|tücher|papier)|haushaltstücher|waschmittel|waschpulver|weichspüler|spülmittel|klarspüler|spülmaschine|geschirr|\b(tabs|caps|pods)\b|reiniger|schwämme|schwammtücher|müllbeutel|säcke|alufolie|frischhaltefolie|gefrierbeutel|backpapier|batterien\b|glühbirne|leuchtmittel|led-lampe|filtertüten|servietten|entkalker|colgate|elmex|zewa|tempo\b|persil|ariel|somat|finish|pril\b|fairy|lenor/i];
 const KEIN_BEDARF = /gallseife|fleck|parfüm|parfum|make-?up|spender|halter|handtuch|geschirrset|-set\b/i;
-const basis = x => { const w = `${x.b || ''} ${x.n}`; if (['drogerie', 'haushalt'].includes(x.abt)) return BEDARF[1].test(w) && !KEIN_BEDARF.test(w) && BEDARF;
-  return !NICHT.test(w) && BASIS.filter(y => y[0] === x.abt && y[1].test(w)).sort((a, b) => !!b[2] - !!a[2])[0]; };
+const EI = /\beier|\bei\b|spätzle|mayo/i, ALKOHOL = /wein|bier|pils|radler|sekt|champagner|prosecco|secco|spritz|likör|\brum\b|\bgin\b|wodka|vodka|whisk|schnaps|amaretto|hugo|merlot|chardonnay|pinot|riesling|mix-getränk/i;
+// Gelernt: gleicher Katalogartikel oder gleicher Name wie etwas, das schon dreimal abgehakt wurde
+const gelernt = (x, w) => {
+  if (x.abt === 'suess' || EI.test(w) || x.abt === 'getraenke' && ALKOHOL.test(w)) return false;
+  const n = norm(w), art = x.art;
+  return Object.entries(S.oft || {}).some(([k, z]) => z >= OFT && (k.startsWith('n:') ? k.length > 5 && n.includes(k.slice(2)) : k === art && (!NICHT.test(w) || NICHT.test(KAT[k]?.name || ''))));
+};
+const basis = x => {
+  const w = `${x.b || ''} ${x.n}${/Tee/.test(x.t || '') ? ' Tee' : ''}`;
+  if (['drogerie', 'haushalt'].includes(x.abt) ? BEDARF[1].test(w) && !KEIN_BEDARF.test(w) : false) return BEDARF;
+  const y = NICHT.test(w) ? null : BASIS.filter(y => y[0] === x.abt && y[1].test(w)).sort((a, b) => !!b[2] - !!a[2])[0];
+  return y || gelernt(x, w) && [0, 0];
+};
 const empfohlen = l => {
   const da = new Map();
   for (const x of l) { const y = basis(x); if (!y) continue; const k = y[2] ? [y[2], x.m, x.b, x.g, x.p].join('|') : x.id, z = da.get(k); z ? z.push(x) : da.set(k, Object.assign([x], {titel: y[2]})); }
-  return [...da.values()].map(z => { if (z.length < 2) return z[0]; const x = {...z[0], n: z.titel, name: z.titel, sorten: z.length}; return {...x, id: angebotId(x)}; });
+  return [...da.values()].map(z => { if (z.length < 2) return z[0]; const x = {...z[0], n: z.titel, name: z.titel, sorten: z.length}; return {...x, id: angebotId(x)}; }).map(x => gelernt(x, `${x.b || ''} ${x.n}`) ? {...x, oft: 1} : x);
 };
 const nurBasis = () => S.tipps !== 0;
 const sichtbar = () => nurBasis() ? empfohlen(gueltig()) : gueltig();
 const zeile = x => { const an = !!posten()[x.id]?.an;
-  return `<button class="z2 ${an ? 'an' : ''}" data-a="${x.id}" aria-pressed="${an}" style="--f:${FARBE[x.abt]}">${bild(x)}<span class="t"><span class="n">${esc(x.n)}</span><span class="u">${esc([markt === 'alle' && MAERKTE[x.m].kurz, x.b, x.g, x.sorten && `${x.sorten} Sorten`, woche === 'jetzt' && x.ab > heute() && 'ab ' + tag(x.ab)].filter(Boolean).join(', '))}</span></span><span class="schild">${x.a ? `<s>${euro(x.a)}</s>` : ''}${euro(x.p)}</span><span class="ring" aria-hidden="true">${an ? OK : KREUZ}</span></button>`; };
+  return `<button class="z2 ${an ? 'an' : ''}" data-a="${x.id}" aria-pressed="${an}" style="--f:${FARBE[x.abt]}">${bild(x)}<span class="t"><span class="n">${esc(x.n)}</span><span class="u">${esc([markt === 'alle' && MAERKTE[x.m].kurz, x.b, x.g, x.sorten && `${x.sorten} Sorten`, x.oft && 'kauft ihr oft', woche === 'jetzt' && x.ab > heute() && 'ab ' + tag(x.ab)].filter(Boolean).join(', '))}</span></span><span class="schild">${x.a ? `<s>${euro(x.a)}</s>` : ''}${euro(x.p)}</span><span class="ring" aria-hidden="true">${an ? OK : KREUZ}</span></button>`; };
 const tag = t => { const [, m, d] = t.split('-'); return `${+d}.${+m}.`; };
 const HOLEN = '<button type="button" id="holen">Rewe einfügen</button>';
 const zeigeAngebote = () => {
