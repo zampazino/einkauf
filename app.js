@@ -585,6 +585,8 @@ const oeffne = id => {
   $('#da-angebote').hidden = !l.length; $('#da-angebote').innerHTML = `<h3>Gerade im Angebot</h3>${l.slice(0, 3).map((x, i) => `<button type="button" data-i="${i}" aria-label="${esc(`Angebot übernehmen: ${MAERKTE[x.m].name}, ${x.n}, ${euro(x.p)}`)}"><b>${esc(MAERKTE[x.m].name)}</b><span>${esc([x.n, x.b, fest(x.g)].filter(Boolean).join(', '))}${x.v && x.v.n !== 1 && x.v.e !== 'Stück' ? `<br>${x.v.ca ? 'ca. ' : ''}${euro(x.v.p)}/${x.v.e}` : ''}</span><b>${euro(x.p)}</b>${KREUZ}</button>`).join('')}${l.length > 3 ? `<p>und ${l.length - 3} weitere unter „Angebote“</p>` : ''}`;
   $('#da-name').textContent = a.name; $('#da-menge').value = p?.an ? p.m : ''; $('#da-notiz').value = p?.z || '';
   $('#da-abt').innerHTML = ordnung().map(i => `<option value="${i}" ${i === a.abt ? 'selected' : ''}>${esc(ABT[i].name)}</option>`).join('');
+  $('#da-listefeld').hidden = !p?.an || S.listen.length < 2;
+  $('#da-liste').innerHTML = S.listen.map(l => `<option value="${esc(l.id)}" ${l.id === S.akt ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
   $('#da-weg').textContent = p?.an ? 'Entfernen' : a.eigen ? 'Artikel löschen' : 'Schließen';
   einheit(); meldungWeg(); $('#d-artikel').showModal(); $('#da-name').tabIndex = -1; $('#da-name').focus({preventScroll: true});
 };
@@ -606,6 +608,13 @@ $('#d-artikel .menge').addEventListener('click', e => {
 $('#da-einheiten').addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') return; const {n, e: alt} = messe($('#da-menge').value), neu = e.target.textContent, klein = /^(g|ml)$/;
   setzeMenge(alt === neu || MEHRZAHL[neu] === alt ? fasse(n, '') : fasse(n == null || klein.test(neu) !== klein.test(alt) && (klein.test(neu) || klein.test(alt)) ? (neu === 'g' ? 500 : 1) : n, neu)); });
 $('#da-abt').onchange = e => { S.abt[dran] = e.target.value; if ((KAT[dran] || S.eigene[dran]).abt === e.target.value) delete S.abt[dran]; sichern(); };
+// Verschieben zählt nicht als Kauf. Menge und Notiz ziehen mit
+$('#da-liste').onchange = e => {
+  const id = dran, ziel = S.posten[e.target.value] ||= {}, p = posten()[id], vorher = ziel[id] && {...ziel[id]}, da = ziel[id]?.an ? ziel[id] : null, name = S.listen.find(l => l.id === e.target.value).name;
+  ziel[id] = {...ziel[id], an: 1, m: p.m || da?.m || '', z: p.z || da?.z || '', h: Date.now()};
+  p.an = 0; fertig.delete(id); sichern(); $('#d-artikel').close();
+  melde(`${artikel(id).name} auf „${name}“ verschoben`, 'Rückgängig', () => { p.an = 1; if (vorher) ziel[id] = vorher; else delete ziel[id]; sichern(); neuZeichnen(); });
+};
 $('#da-weg').onclick = () => {
   const id = dran, p = posten()[id];
   if (p?.an) { $('#d-artikel').close(); fertig.delete(id); herunter(id); neuZeichnen(); }

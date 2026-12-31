@@ -153,3 +153,4 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .k.neu.zart{background:none;box-shadow:inset 0 0 0 1.5px var(--strich);color:var(--ink)}.k.neu.zart .m{color:var(--leise)}
 .luft{height:16px}
 .hilfe{margin:14px 0 0}.hilfe summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}.hilfe summary::before{content:"+";width:22px;font-size:20px}.hilfe[open] summary::before{content:"−"}.hilfe summary::-webkit-details-marker{display:none}.hilfe ul{margin:0;padding:0 0 4px 22px}.hilfe li{margin:0 0 8px;font-size:15px;line-height:1.35;color:var(--leise)}
+.paar{display:flex;gap:10px}.paar>div{flex:1;min-width:0}.paar>div[hidden]{display:none}.paar select{text-overflow:ellipsis}
