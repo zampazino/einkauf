@@ -315,14 +315,16 @@ const gelernt = (x, w) => {
   return Object.entries(S.oft || {}).some(([k, z]) => z >= OFT && passt(k, x, n) && (k.startsWith('n:') || !NICHT.test(w) || NICHT.test(KAT[k].name)));
 };
 // Abgewählt: ein einzelner Name („n:…“) oder eine ganze Art (Artikel des Katalogs)
-const abgewaehlt = x => !!S.nie && (!!S.nie['n:' + norm(x.n)] || !!x.art && !!S.nie[x.art]);
+// Dazugenommen (S.immer) funktioniert genauso. Der einzelne Name schlägt die ganze Art
+const abgewaehlt = x => { const n = 'n:' + norm(x.n); return !!S.nie?.[n] || !S.immer?.[n] && !!x.art && !!S.nie?.[x.art]; };
+const dazu = x => !!S.immer?.['n:' + norm(x.n)] || !!x.art && !!S.immer?.[x.art];
 const basis = x => {
   if (abgewaehlt(x)) return false;
   const w = `${x.b || ''} ${x.n}${/Tee/.test(x.t || '') ? ' Tee' : ''}`;
   if (['drogerie', 'haushalt'].includes(x.abt) && BEDARF[1].test(w) && !KEIN_BEDARF.test(w)) return BEDARF;
   if (IMMER.test(w) && !IMMER_NICHT.test(w) && !['getraenke', 'drogerie', 'haushalt', 'tier', 'bau', 'sonst'].includes(x.abt)) return [0, 0, /tempeh/i.test(w) ? 'Tempeh' : /hum+us/i.test(w) ? 'Hummus' : ''];
   const y = NICHT.test(w) ? null : BASIS.filter(y => y[0] === x.abt && y[1].test(w)).sort((a, b) => !!b[2] - !!a[2])[0];
-  return y || gelernt(x, w) && [0, 0];
+  return y || (dazu(x) || gelernt(x, w)) && [0, 0];
 };
 const empfohlen = l => {
   const da = new Map();
@@ -403,7 +405,7 @@ const zeigeAngebote = () => {
   $('#sprung2').innerHTML = teile.map(([i]) => `<button data-r="${i}">${esc(ABT[i].name)}</button>`).join('');
   const mahnung = erinnerung(), holen = !mahnung && (markt === 'alle' || markt === 'rewe') ? HOLEN : ''; zeigePunkt();
   $('#tafel').innerHTML = mahnung + (teile.length ? `<div class="zeit"><span>${woche === 'danach' ? 'Ab' : 'Bis'}: ${da.map(i => { const l = g.filter(x => x.m === i), ab = l.map(x => x.ab).sort()[0]; return `${MAERKTE[i].kurz} ${woche === 'danach' ? tag(ab) : tag(l.map(x => x.bis).sort().at(-1))}`; }).join(', ')}</span>${holen}</div>`
-    + (nurBasis() && neuling() ? '<p class="tipp">Lange drücken blendet eine Empfehlung dauerhaft aus.</p>' : '')
+    + (neuling() && asuch === null ? `<p class="tipp">${nurBasis() ? 'Lange drücken blendet eine Empfehlung dauerhaft aus.' : 'Lange drücken nimmt ein Angebot in die Empfehlungen auf.'}</p>` : '')
     + teile.map(([i, h]) => `<section id="o-${i}"><h2>${esc(ABT[i].name)}</h2>${h.map(zeile).join('')}</section>`).join('')
     + (nurBasis() && Object.keys(S.nie || {}).length ? '<button type="button" id="nieliste">Ausgeblendete Empfehlungen</button>' : '')
     : asuch ? `<div class="leer"><h2>Nichts gefunden</h2><p>Zu „${esc(asuch)}“ gibt es ${markt === 'alle' ? 'gerade kein Angebot' : `bei ${MAERKTE[markt].name} gerade kein Angebot`}.</p></div>`
@@ -429,15 +431,32 @@ const angebotTippen = id => {
   sichern(); zaehle(); const alt = document.querySelector(`#tafel [data-a="${id}"]`), f = document.activeElement === alt; alt.outerHTML = zeile(x); if (f) document.querySelector(`#tafel [data-a="${id}"]`).focus({preventScroll: true});
 };
 $('#tafel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) angebotTippen(b.dataset.a); });
-// Langes Drücken auf eine Empfehlung: künftig ausblenden
+// Langes Drücken: eine Empfehlung künftig ausblenden, jedes andere Angebot künftig empfehlen
 let nieX = null, nieUhr = 0, nieStart = null, nieLang = false;
 const nieFragen = id => {
-  nieX = sichtbar().find(y => y.id === id); if (!nieX || !nurBasis()) return;
+  nieX = sichtbar().find(y => y.id === id); if (!nieX) return;
+  if (!basis(nieX)) return immerFragen();
   const a = KAT[nieX.art]; $('#dn-name').textContent = nieX.n;
   $('#dn-nur').hidden = !!nieX.sorten; $('#dn-art').hidden = !a || !nieX.sorten && norm(a.name) === norm(nieX.n); $('#dn-art').textContent = a ? `${a.name} gar nicht mehr empfehlen` : '';
   $('#d-nie').showModal();
 };
-const nieSetzen = (k, name) => { (S.nie ||= {})[k] = name; sichern(); $('#d-nie').close(); zeigeAngebote(); melde(`${name} wird nicht mehr empfohlen`, 'Rückgängig', () => { delete S.nie[k]; sichern(); zeigeAngebote(); }); };
+// Beide Merklisten widersprechen sich nie: Was in die eine kommt, verschwindet aus der anderen
+const merken = (wohin, k, name, satz) => {
+  const vorher = JSON.stringify([S.nie || {}, S.immer || {}]), gegen = wohin === 'nie' ? 'immer' : 'nie';
+  (S[wohin] ||= {})[k] = name; if (S[gegen]) { delete S[gegen][k]; delete S[gegen]['n:' + norm(nieX.n)]; }
+  sichern(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); zeigeAngebote();
+  melde(satz, 'Rückgängig', () => { [S.nie, S.immer] = JSON.parse(vorher); sichern(); zeigeAngebote(); });
+};
+const nieSetzen = (k, name) => merken('nie', k, name, `${name} wird nicht mehr empfohlen`);
+const immerSetzen = (k, name) => merken('immer', k, name, `${name} wird jetzt empfohlen`);
+const immerFragen = () => {
+  const a = KAT[nieX.art], gleich = !!a && norm(a.name) === norm(nieX.n);
+  $('#di-name').textContent = nieX.n; $('#di-nur').textContent = gleich ? 'Empfehlen' : 'Nur dieses empfehlen';
+  $('#di-art').hidden = !a || gleich || !nah(a.abt, nieX.abt); $('#di-art').textContent = a ? `${a.name} immer empfehlen` : '';
+  $('#d-immer').showModal();
+};
+$('#di-nur').onclick = () => { const a = KAT[nieX.art]; a && norm(a.name) === norm(nieX.n) ? immerSetzen(nieX.art, a.name) : immerSetzen('n:' + norm(nieX.n), nieX.n); };
+$('#di-art').onclick = () => immerSetzen(nieX.art, KAT[nieX.art].name);
 $('#dn-nur').onclick = () => nieSetzen('n:' + norm(nieX.n), nieX.n);
 $('#dn-art').onclick = () => nieSetzen(nieX.art, KAT[nieX.art].name);
 const zeigeNie = () => { const l = Object.entries(S.nie || {}).sort((a, b) => a[1].localeCompare(b[1], 'de')); $('#dw-liste').innerHTML = l.map(([k, n]) => `<li><span>${esc(n)}</span><button type="button" data-k="${esc(k)}">Wieder zeigen</button></li>`).join('') || '<li>Nichts ausgeblendet</li>'; };
@@ -445,11 +464,11 @@ $('#dw-liste').addEventListener('click', e => { const k = e.target.dataset.k; if
 $('#d-wieder').addEventListener('close', () => { if (ansicht === 'angebote') zeigeAngebote(); });
 $('#tafel').addEventListener('click', e => { if (e.target.id === 'reweaus') { S.reweAus = montag(); sichern(); zeigeAngebote(); } });
 $('#tafel').addEventListener('click', e => { if (e.target.id === 'nieliste') { zeigeNie(); $('#d-wieder').showModal(); } });
-$('#tafel').addEventListener('pointerdown', e => { nieLang = false; clearTimeout(nieUhr); const b = e.target.closest('[data-a]'); if (!b || !nurBasis()) return; nieStart = [e.clientX, e.clientY]; nieUhr = setTimeout(() => { nieLang = true; navigator.vibrate?.(12); nieFragen(b.dataset.a); }, 480); });
+$('#tafel').addEventListener('pointerdown', e => { nieLang = false; clearTimeout(nieUhr); const b = e.target.closest('[data-a]'); if (!b) return; nieStart = [e.clientX, e.clientY]; nieUhr = setTimeout(() => { nieLang = true; navigator.vibrate?.(12); nieFragen(b.dataset.a); }, 480); });
 $('#tafel').addEventListener('pointermove', e => { if (nieStart && Math.hypot(e.clientX - nieStart[0], e.clientY - nieStart[1]) > 8) clearTimeout(nieUhr); });
 for (const x of ['pointerup', 'pointercancel', 'pointerleave']) $('#tafel').addEventListener(x, () => clearTimeout(nieUhr));
-$('#tafel').addEventListener('contextmenu', e => { if (e.target.closest('[data-a]') && nurBasis()) e.preventDefault(); });
-document.addEventListener('pointerdown', () => { if (nieLang && $('#d-nie').open) nieLang = false; }, true);
+$('#tafel').addEventListener('contextmenu', e => { if (e.target.closest('[data-a]')) e.preventDefault(); });
+document.addEventListener('pointerdown', () => { if (nieLang && document.querySelector('#d-nie[open], #d-immer[open]')) nieLang = false; }, true);
 document.addEventListener('click', e => { if (nieLang) { nieLang = false; e.stopPropagation(); e.preventDefault(); } }, true);
 $('#maerkte').addEventListener('click', e => { const m = e.target.dataset.m; if (m) { markt = m; zeigeAngebote(); scrollTo(0, 0); } });
 $('#auswahl').addEventListener('click', e => { if (e.target.closest('#alupe')) { asuch = ''; $('#asuche').value = ''; zeigeAngebote(); scrollTo(0, 0); $('#asuche').focus({preventScroll: true}); return; } const b = e.target.closest('[data-e]'); if (b) { S.tipps = +b.dataset.e; sichern(); zeigeAngebote(); scrollTo(0, 0); } });
