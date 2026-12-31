@@ -55,7 +55,8 @@ h2,h3,p{margin:0}
 #klappe svg{transition:transform .2s}#klappe[aria-expanded=true] svg{transform:rotate(180deg)}
 
 /* Angebote: Preise wie auf dem gelben Regalschild */
-#angebote .kopf{position:sticky;top:calc(-52px - env(safe-area-inset-top));z-index:3;padding-bottom:0}
+#angebote .kopf{position:sticky;top:-54px;z-index:3;padding-bottom:0;transition:top .2s ease-out}#angebote .kopf.schmal{top:calc(env(safe-area-inset-top) - var(--weg,96px))}
+@media(prefers-reduced-motion:reduce){#angebote .kopf{transition:none}}
 .oben{display:flex;align-items:center;gap:8px;height:48px}
 .oben h1{flex:1;margin:0;font-size:28px;font-weight:750;letter-spacing:-.015em}
 .oben label{color:#DCC8E2;font-size:15px;white-space:nowrap}
@@ -143,3 +144,12 @@ dialog input,dialog select{width:100%;height:48px;padding:0 14px;border:1.5px so
 .k .preis.tipp2{background:light-dark(#fff,#24142A);color:var(--ink);box-shadow:inset 0 0 0 1.5px light-dark(#B08A00,var(--gelb));white-space:nowrap}.k .tipp2 i{font-style:normal;font-weight:500}
 #da-angebote{margin:14px 0 4px;padding:10px 14px;border-radius:14px;background:var(--flaeche)}#da-angebote h3{margin:0 0 4px;font-size:15px}
 #da-angebote p{display:flex;gap:12px;align-items:baseline;padding:6px 0;font-size:15px;line-height:1.25}#da-angebote p+p{border-top:1px solid var(--strich)}#da-angebote b{flex:none;white-space:nowrap}#da-angebote p>b:first-child{width:68px}#da-angebote span{flex:1;overflow-wrap:anywhere}
+/* Hinter der Statusleiste des iPhones bleibt es immer dunkel */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top);background:var(--aub);z-index:4}
+#auswahl[hidden],#asuchform[hidden]{display:none}#auswahl{gap:14px}#alupe{margin-left:auto;width:44px;display:grid;place-items:center;opacity:1!important}#alupe svg{width:24px;height:24px}
+#asuchform{display:flex;align-items:center;gap:6px;height:48px}#asuche{flex:1;min-width:0;height:44px;padding:0 14px;border:0;border-radius:12px;background:#fff;color:#24142A;font-size:17px;-webkit-appearance:none;appearance:none}#asuche::placeholder{color:#75667B;opacity:1}#azu{min-height:44px;padding:0 6px;color:#fff;font-weight:600}
+#da-angebote button{display:flex;gap:12px;align-items:center;width:100%;min-height:48px;padding:6px 0;text-align:left;font-size:15px;line-height:1.25;color:var(--ink)}#da-angebote button+button,#da-angebote button+p{border-top:1px solid var(--strich)}#da-angebote button>b:first-child{width:68px}#da-angebote button svg{flex:none;width:20px;height:20px;stroke-width:3}#da-angebote{margin-top:20px}
+#d-artikel .reihe{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));z-index:1;margin:18px -20px calc(-18px - env(safe-area-inset-bottom));padding:10px 20px calc(env(safe-area-inset-bottom) + 14px);background:var(--bg);border-top:1px solid var(--strich)}
+.k.neu.zart{background:none;box-shadow:inset 0 0 0 1.5px var(--strich);color:var(--ink)}.k.neu.zart .m{color:var(--leise)}
+.luft{height:16px}
+.hilfe{margin:14px 0 0}.hilfe summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}.hilfe summary::before{content:"+";width:22px;font-size:20px}.hilfe[open] summary::before{content:"−"}.hilfe summary::-webkit-details-marker{display:none}.hilfe ul{margin:0;padding:0 0 4px 22px}.hilfe li{margin:0 0 8px;font-size:15px;line-height:1.35;color:var(--leise)}

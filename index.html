@@ -43,6 +43,7 @@
   <header class="kopf">
     <div class="oben"><h1>Angebote</h1><label for="ziel">Auf Liste</label><select id="ziel"></select></div>
     <div id="auswahl" role="group" aria-label="Auswahl"></div>
+    <form id="asuchform" role="search" hidden><input id="asuche" type="search" enterkeyhint="search" autocomplete="off" placeholder="Zum Beispiel Nudeln" aria-label="Angebote durchsuchen"><button type="button" id="azu">Schließen</button></form>
     <div id="maerkte" role="group" aria-label="Märkte"></div>
     <div id="wochen" role="group" aria-label="Woche" hidden></div>
     <nav id="sprung2" class="sprung" aria-label="Abteilungen"></nav>
@@ -60,14 +61,14 @@
 <dialog id="d-artikel" aria-labelledby="da-name">
   <form method="dialog">
     <div class="dkopf"><button type="button" id="da-bild" aria-label="Bild ändern"></button><div><h2 id="da-name"></h2><button type="button" id="da-bildtext">Bild ändern</button></div></div>
-    <div id="da-angebote" hidden></div>
-    <label for="da-abt">Abteilung</label>
-    <select id="da-abt"></select>
     <label for="da-menge">Menge</label>
     <div class="menge"><button type="button" data-s="-1" aria-label="Weniger">−</button><input id="da-menge" autocomplete="off" placeholder="zum Beispiel 500 g"><button type="button" data-s="1" aria-label="Mehr">+</button></div>
     <div class="einheiten" id="da-einheiten"></div>
     <label for="da-notiz">Notiz</label>
     <input id="da-notiz" autocomplete="off" placeholder="zum Beispiel die laktosefreie">
+    <div id="da-angebote" hidden></div>
+    <label for="da-abt">Abteilung</label>
+    <select id="da-abt"></select>
     <div class="reihe"><button type="button" id="da-weg" class="leise"></button><button class="gelb">Fertig</button></div>
   </form>
 </dialog>
@@ -112,6 +113,13 @@
     <button type="button" id="dl-ordnung">Reihenfolge der Abteilungen</button>
     <button type="button" id="dl-loesch">Liste löschen</button>
   </div>
+  <details class="hilfe"><summary>Tipps zur Bedienung</summary><ul>
+    <li>Antippen hakt einen Artikel ab. Unter „Zuletzt gekauft“ holst du ihn zurück.</li>
+    <li>Lange drücken öffnet Menge, Notiz, Bild, Abteilung und passende Angebote.</li>
+    <li>Beim Hinzufügen kannst du die Menge mitschreiben: „2 l Milch“ oder „Milch 2 l“.</li>
+    <li>Weißes Schild: Es gibt gerade ein Angebot. Gelbes Schild: Du hast das Angebot übernommen.</li>
+    <li>Lange auf eine Empfehlung drücken blendet sie dauerhaft aus.</li>
+  </ul></details>
   <form method="dialog"><button class="gelb breit">Fertig</button></form>
 </dialog>
 

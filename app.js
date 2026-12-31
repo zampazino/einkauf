@@ -26,7 +26,8 @@ let S, speicherGeht = true;
 const leer = () => ({akt: 'markt', ordnung: null, eigene: {}, abt: {}, listen: [{id: 'markt', name: 'Supermarkt'}, {id: 'drogerie', name: 'Drogerie'}, {id: 'baumarkt', name: 'Baumarkt'}], posten: {}});
 const laden = () => { try { const t = localStorage.getItem(SCHLUESSEL); if (t) return JSON.parse(t); } catch { speicherGeht = false; } return location.hostname.endsWith('github.io') ? leer() : probe(); };
 const sichern = () => { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(S)); } catch { speicherGeht = false; } };
-S = laden(); S.bild ||= {};
+S = laden(); S.bild ||= {}; S.seit ||= Date.now();
+const neuling = () => Date.now() - S.seit < 7 * 864e5;
 if (S.angebote?.rewe && !Array.isArray(S.angebote.rewe)) S.angebote.rewe = [S.angebote.rewe];
 
 /* ---------- Artikel ---------- */
@@ -51,6 +52,7 @@ const BEKANNT = [...ARTIKEL.flatMap(a => [a.name, ...(a.auch || [])].map(x => ({
 // Kurze Sorten wie „Ente“ oder „Rum“ stecken zufällig in anderen Wörtern, sie zählen nur allein
 const ENDEN = BEKANNT.filter(x => x.n.length > 4 || KAT[x.art]?.name && norm(KAT[x.art].name) === x.n || KAT[x.art]?.auch?.some(y => norm(y) === x.n));
 const VOLL = new Map([...BEKANNT].reverse().flatMap(x => [[x.s, x], [x.n, x]])), MEHRWORT = BEKANNT.filter(x => /[\s-]/.test(x.n)).sort((a, b) => b.n.length - a.n.length);
+const MARKEN = new Set('zewa tempo nivea milka haribo colgate elmex persil ariel somat finish frosch sagrotan kerrygold rama becel lindt katjes pampers hakle kleenex lenor pril fairy whiskas sheba felix leibniz nesquik ovomaltine maggi mondamin tuc corny actimel activia monte salakis exquisa almette buko geramont bresso boursin gerolsteiner volvic oatly philadelphia pringles tesa uhu fit mars oreo dany manner orbit nutella'.split(' '));
 const einordnen = name => {
   const n = norm(name);
   const nimm = x => ({abt: x.abt, sym: x.sym, art: x.art || undefined, wort: x.s}), ganz = VOLL.get(n) || VOLL.get(stamm(n)); if (ganz) return nimm(ganz);
@@ -58,7 +60,9 @@ const einordnen = name => {
   const teil = MEHRWORT.find(x => ` ${n} `.includes(` ${x.n} `)); if (teil) return nimm(teil);
   const woerter = n.split(/[\s-]+/).filter(Boolean);
   // Bei „Raclette-Kartoffeln“ entscheidet der hintere Teil
-  for (const w of n.split(/\s+/).flatMap(x => x.split('-').reverse()).filter(Boolean)) { const t = VOLL.get(w) || VOLL.get(stamm(w)); if (t) return nimm(t); }
+  // Bei „Zewa Toilettenpapier“ zählt die Ware, die Marke nur, wenn sonst nichts bekannt ist
+  const folge = n.split(/\s+/).flatMap(x => x.split('-').reverse()).filter(Boolean);
+  for (const w of [...folge.filter(x => !MARKEN.has(x)), ...folge.filter(x => MARKEN.has(x))]) { const t = VOLL.get(w) || VOLL.get(stamm(w)); if (t) return nimm(t); }
   for (const w of [...woerter].reverse()) {
     let best = null, l = 2;
     for (const x of ENDEN) for (const v of [x.n, x.s]) if (v.length > l && (w.endsWith(v) || stamm(w).endsWith(v))) { best = nimm(x); l = v.length; }
@@ -114,7 +118,7 @@ const zeigeListe = () => {
   const jetzt = posten(), da = Object.keys(jetzt).filter(i => artikel(i) && (jetzt[i].an || fertig.has(i))).map(artikel), n = offene().length;
   $('#listenname').textContent = S.listen.find(l => l.id === S.akt).name;
   $('#stand').textContent = !speicherGeht ? 'Dieser Browser speichert die Liste nicht.' : n ? `${n} Artikel auf der Liste` : 'Nichts offen';
-  $('#weg').innerHTML = da.length ? `<div class="gitter">${ordnung().flatMap(i => da.filter(a => a.abt === i).sort(nachName)).map(a => kachel(a, fertig.has(a.id) ? 'fertig an' : 'offen')).join('')}</div>` + '<p class="hinweis">Antippen hakt ab. Lange drücken öffnet Menge, Notiz, Bild und Abteilung.' + (S.probe ? ' Die Einträge sind Beispiele.' : '') + '</p>' + verlauf()
+  $('#weg').innerHTML = da.length ? `<div class="gitter">${ordnung().flatMap(i => da.filter(a => a.abt === i).sort(nachName)).map(a => kachel(a, fertig.has(a.id) ? 'fertig an' : 'offen')).join('')}</div>` + (neuling() ? '<p class="hinweis">Antippen hakt ab. Lange drücken öffnet Menge, Notiz, Bild und Abteilung.' + (S.probe ? ' Die Einträge sind Beispiele.' : '') + '</p>' : '<div class="luft"></div>') + verlauf()
   : '<div class="leer"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#s-basket"/></svg><h2>Die Liste ist leer</h2><p>Tippe unten auf „Artikel hinzufügen“.</p></div>' + verlauf();
 };
 // Zuletzt gekauft: aufklappbar unter der Liste, das Neueste zuerst
@@ -175,13 +179,14 @@ const zeigeKatalog = () => {
   $('#sprung').hidden = !blaettern; markiere();
 };
 const finde = q => {
-  const n = norm(q), st = stamm(n), r = [];
+  // Umlaute zählen beim Sortieren mit: „kä“ meint eher Käse als Kaffee. Häufig Gekauftes steht weiter vorn
+  const n = norm(q), st = stamm(n), r = [], roh = q.toLowerCase();
   for (const a of alle()) {
     const namen = [a.name, ...(a.auch || [])].map(norm);
     const w = Math.min(...namen.map((x, i) => (x === n ? 0 : x.startsWith(n) ? 2 : n.length > 4 && stamm(x) === st ? 1 : x.split(/[\s-]/).some(y => y.startsWith(n)) ? 4 : n.length > 2 && x.includes(n) ? 6 : 99) + (i ? .5 : 0)));
-    if (w < 99) r.push([w, a]);
+    if (w < 99) r.push([w, a, w + (n === roh.trim() || a.name.toLowerCase().replace(/\u00ad/g, '').includes(roh) ? 0 : 1) + (n === roh.trim() && w >= 1 && ![a.name, ...(a.auch || [])].some(y => y.toLowerCase().includes(roh)) ? .4 : 0) - Math.min(S.oft?.[a.id] || 0, 6) * .05]);
   }
-  return r.sort((x, y) => x[0] - y[0] || nachName(x[1], y[1]));
+  return r.sort((x, y) => x[2] - y[2] || nachName(x[1], y[1]));
 };
 let treffer = null;
 const suche = () => {
@@ -189,12 +194,13 @@ const suche = () => {
   if (!roh.trim()) { treffer = null; zeigeKatalog(); return; }
   const {menge, name} = zerlegen(roh), t = finde(name), genau = t[0]?.[0] === 0, schoen = name[0].toUpperCase() + name.slice(1);
   // Sorten, die noch kein eigener Artikel sind, etwa „Tilsiter“
-  const q = norm(name), schon = new Set(alle().map(a => norm(a.name))), sorten = q.length < 2 ? [] : SORTE.filter(x => !schon.has(x.n) && (x.n.startsWith(q) || q.length > 2 && x.n.split(/[\s-]/).some(y => y.startsWith(q)))).sort((a, b) => (b.n === q) - (a.n === q) || b.n.startsWith(q) - a.n.startsWith(q) || nachName(a, b)).slice(0, 12), sorte = sorten[0]?.n === q ? sorten[0].name : '';
+  const q = norm(name), schon = new Set(alle().map(a => norm(a.name))), sorten = q.length < 2 ? [] : SORTE.filter(x => !schon.has(x.n) && (x.n.startsWith(q) || q.length > 2 && x.n.split(/[\s-]/).some(y => y.startsWith(q)))).sort((a, b) => (b.n === q) - (a.n === q) || b.n.startsWith(q) - a.n.startsWith(q) || b.name.toLowerCase().startsWith(name.toLowerCase()) - a.name.toLowerCase().startsWith(name.toLowerCase()) || nachName(a, b)).slice(0, 12), sorte = sorten[0]?.n === q ? sorten[0].name : '';
   treffer = {menge, name: sorte || schoen, sorte, erste: t[0] && t[0][0] < (sorte ? 1 : 3) ? t[0][1].id : null};
-  const neu = genau || sorte ? '' : `<button class="k neu" data-neu><span class="b" aria-hidden="true">+</span><span class="n">${esc(schoen)}</span><span class="m">neu eintragen</span></button>`;
+  const neu = genau || sorte ? '' : `<button class="k neu ${t.some(x => x[0] < 3) || sorten.some(x => x.n.startsWith(q)) ? 'zart' : ''}" data-neu><span class="b" aria-hidden="true">+</span><span class="n">${esc(schoen)}</span><span class="m">neu eintragen</span></button>`;
   const k = t.slice(0, 24).map(([, a]) => kachel(a));
   k.splice(sorte ? 0 : t.filter(x => x[0] < 3).length, 0, ...sorten.map(x => `<button class="k" data-sorte="${esc(x.name)}" aria-label="${esc(x.name)} hinzufügen">${bild(x)}<span class="n">${esc(x.name)}</span></button>`));
-  k.splice(treffer.erste || sorte ? 1 : sorten.filter(x => x.n.startsWith(q)).length, 0, neu);
+  // Passt etwas, steht „neu eintragen“ am Ende der zweiten Reihe, sonst vorn
+  k.splice(Math.min(7, t.filter(x => x[0] < 3).length + sorten.filter(x => x.n.startsWith(q)).length), 0, neu);
   $('#sprung').hidden = true;
   $('#regale').innerHTML = `<section><h2>${menge ? `Menge: ${esc(menge)}` : 'Treffer'}</h2><div class="gitter">${k.join('')}</div></section>`;
   scrollTo(0, 0);
@@ -340,7 +346,7 @@ const PLATZ = Object.fromEntries(ARTIKEL.map((a, i) => [a.id, i]));
 const platz = x => KAT[x.art]?.abt === x.abt ? PLATZ[x.art] : 999;
 const geordnet = l => {
   const gruppen = new Map();
-  for (const x of l) { const v = vergleich(x), k = TAUSCH.has(x.art) ? x.art : x.art || x.wort ? (x.art || '') + '|' + (x.wort || '') : 'n|' + norm(x.n), y = {...x, v}; gruppen.has(k) ? gruppen.get(k).push(y) : gruppen.set(k, [y]); }
+  for (const x of l) { const v = vergleich(x), k = x.abt + '|' + (TAUSCH.has(x.art) ? x.art === 'spaghetti' ? 'nudeln' : x.art : x.art || x.wort ? (x.art || '') + '|' + (x.wort || '') : 'n|' + norm(x.n)), y = {...x, v}; gruppen.has(k) ? gruppen.get(k).push(y) : gruppen.set(k, [y]); }
   return [...gruppen.values()].map(g => {
     g.sort((a, b) => !a.v - !b.v || (a.v && b.v ? (a.v.e > b.v.e) - (a.v.e < b.v.e) || a.v.p - b.v.p : a.p - b.p));
     if (g.length > 1 && new Set(g.map(x => x.m)).size > 1 && g.every(x => x.v && x.v.e === g[0].v.e && !x.v.geschaetzt) && g[1].v.p - g[0].v.p > .004) g[0].best = 1;
@@ -354,50 +360,67 @@ const laufende = () => {
   if (ablage.k !== k) ablage = {k, je: new Map(), l: angeboteAller().filter(x => x.bis >= heute() && x.ab <= heute()).map(x => ({...x, ...einsortieren(x), w: `${x.b || ''} ${x.n}`}))};
   return ablage;
 };
+// „Nudeln“ meint auch Spaghetti, „Saft“ auch Apfelsaft
+const VERWANDT = {nudeln: ['spaghetti'], saft: ['apfelsaft', 'orangensaft'], oel: ['olivenoel'], fisch: ['lachs'], salat: ['feldsalat', 'rucola'], nuesse: ['walnuesse', 'haselnuesse', 'mandeln'], bier: ['alkoholfreies-bier']};
+// Märkte sortieren manches anders ein als die App, etwa Klopapier unter Haushalt
+const NACHBARN = [['drogerie', 'haushalt'], ['vorrat', 'wuerze', 'backen', 'fruehstueck'], ['fleisch', 'milch'], ['brot', 'fruehstueck'], ['suess', 'backen']];
+const nah = (a, b) => a === b || NACHBARN.some(n => n.includes(a) && n.includes(b));
 const angeboteFuer = a => {
   const {je, l} = laufende(); if (je.has(a.id)) return je.get(a.id);
   const e = KAT[a.id] ? {art: a.id} : einordnen(a.name), k = KAT[e.art], n = norm(a.name);
   // Allgemeines wie „Käse“ passt zu allem, was so heißt. „Tilsiter“ passt nur zu Tilsiter
   const allgemein = k && (KAT[a.id] || [k.name, ...(k.auch || [])].some(y => stamm(norm(y)) === e.wort));
   const eng = s => norm(s).replace(/[\s-]+/g, '');
-  const r = geordnet(l.filter(x => ['drogerie', 'haushalt'].includes(x.abt) && KEIN_BEDARF.test(x.w) && !KEIN_BEDARF.test(a.name) ? false : allgemein ? x.abt === k.abt && passt(k.id, x, norm(x.w)) && (!NICHT.test(x.w) || NICHT.test(k.name)) : e.wort && x.wort === e.wort && x.abt === e.abt || n.length > 3 && eng(x.w).includes(eng(a.name)) && (!e.abt || e.abt === 'sonst' || x.abt === e.abt)));
+  const r = geordnet(l.filter(x => ['drogerie', 'haushalt'].includes(x.abt) && KEIN_BEDARF.test(x.w) && !KEIN_BEDARF.test(a.name) ? false : allgemein ? nah(x.abt, k.abt) && (VERWANDT[k.id]?.includes(x.art) || passt(k.id, x, norm(x.w))) && (!NICHT.test(x.w) || NICHT.test(k.name)) : e.wort && x.wort === e.wort && nah(x.abt, e.abt) || n.length > 3 && eng(x.w).includes(eng(a.name)) && (!e.abt || e.abt === 'sonst' || nah(x.abt, e.abt))));
   const z = r.length > 1 && r.every(x => x.v) ? [...r].sort((x, y) => (x.v.e > y.v.e) - (x.v.e < y.v.e) || x.v.p - y.v.p) : r;
   je.set(a.id, z); return z;
 };
 const hinweisschild = a => { const l = angeboteFuer(a); return l.length ? `<span class="preis tipp2" aria-label="Im Angebot bei ${esc([...new Set(l.map(x => MAERKTE[x.m].name))].join(', '))}">${esc(MAERKTE[l[0].m].kurz)} ${euro(l[0].p).replace(' €', '')}</span>` : ''; };
-const nurBasis = () => S.tipps !== 0;
-const sichtbar = () => geordnet(nurBasis() ? empfohlen(gueltig()) : gueltig());
+let asuch = null; // null: Suche zu, sonst der Suchtext
+const nurBasis = () => S.tipps !== 0 && asuch === null;
+const trifft = x => { const q = norm(asuch), a = KAT[x.art]; return !q || norm(`${x.b || ''} ${x.n}`).includes(q) || !!a && [a.name, ...(a.auch || [])].some(y => norm(y).startsWith(q)) || Object.entries(VERWANDT).some(([k, v]) => v.includes(x.art) && norm(KAT[k].name).startsWith(q)); };
+const sichtbar = () => geordnet(nurBasis() ? empfohlen(gueltig()) : asuch ? gueltig().filter(trifft) : gueltig());
+// Zahl und Einheit bleiben in einer Zeile
+const fest = g => (g || '').replace(/(\d) (?=[a-zäöü])/gi, '$1\u00a0');
 const zeile = x => { const an = !!posten()[x.id]?.an;
-  return `<button class="z2 ${an ? 'an' : ''}" data-a="${x.id}" aria-pressed="${an}" style="--f:${FARBE[x.abt]}">${bild(x)}<span class="t"><span class="n">${esc(x.n)}</span><span class="u">${esc([markt === 'alle' && MAERKTE[x.m].kurz, x.b, x.g, x.sorten && `${x.sorten} Sorten`, x.oft && 'kauft ihr oft', woche === 'jetzt' && x.ab > heute() && 'ab ' + tag(x.ab)].filter(Boolean).join(', '))}</span>${x.v && (x.v.n !== 1 || x.best) && x.v.e !== 'Stück' || x.best ? `<span class="u gp">${x.v.ca ? 'ca. ' : ''}${euro(x.v.p)}${x.v.e === 'Stück' ? ' pro Stück' : '/' + x.v.e}${x.best ? ' <b>am günstigsten</b>' : ''}</span>` : ''}</span><span class="schild">${x.a ? `<s>${euro(x.a)}</s>` : ''}${euro(x.p)}</span><span class="ring" aria-hidden="true">${an ? OK : KREUZ}</span></button>`; };
+  return `<button class="z2 ${an ? 'an' : ''}" data-a="${x.id}" aria-pressed="${an}" style="--f:${FARBE[x.abt]}">${bild(x)}<span class="t"><span class="n">${esc(x.n)}</span><span class="u">${esc([markt === 'alle' && MAERKTE[x.m].kurz, x.b, fest(x.g), x.sorten && `${x.sorten} Sorten`, x.oft && 'kauft ihr oft', woche === 'jetzt' && x.ab > heute() && 'ab ' + tag(x.ab)].filter(Boolean).join(', '))}</span>${x.v && (x.v.n !== 1 || x.best) && x.v.e !== 'Stück' || x.best ? `<span class="u gp">${x.v.ca ? 'ca. ' : ''}${euro(x.v.p)}${x.v.e === 'Stück' ? ' pro Stück' : '/' + x.v.e}${x.best ? ' <b>am günstigsten</b>' : ''}</span>` : ''}</span><span class="schild">${x.a ? `<s>${euro(x.a)}</s>` : ''}${euro(x.p)}</span><span class="ring" aria-hidden="true">${an ? OK : KREUZ}</span></button>`; };
 const tag = t => { const [, m, d] = t.split('-'); return `${+d}.${+m}.`; };
 const HOLEN = '<button type="button" id="holen">Rewe einfügen</button>';
 const zeigeAngebote = () => {
   const kommt = quelle().some(spaeter); if (!kommt) woche = 'jetzt';
-  const alles = gueltig(), tipps = empfohlen(alles), g = geordnet(nurBasis() ? tipps : alles), teile = ordnung().map(i => [i, g.filter(x => x.abt === i)]).filter(t => t[1].length), da = Object.keys(MAERKTE).filter(i => g.some(x => x.m === i));
+  const alles = gueltig(), tipps = empfohlen(alles), g = sichtbar(), teile = ordnung().map(i => [i, g.filter(x => x.abt === i)]).filter(t => t[1].length), da = Object.keys(MAERKTE).filter(i => g.some(x => x.m === i));
   $('#ziel').innerHTML = S.listen.map(l => `<option value="${esc(l.id)}" ${l.id === S.akt ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
   $('#maerkte').innerHTML = [['alle', 'Alle'], ...Object.entries(MAERKTE).map(([i, m]) => [i, m.name])].map(([i, n]) => `<button data-m="${i}" aria-pressed="${i === markt}">${n}</button>`).join('');
   $('#wochen').hidden = !kommt; $('#wochen').innerHTML = [['jetzt', 'Diese Woche'], ['danach', 'Nächste Woche']].map(([i, n]) => `<button data-w="${i}" aria-pressed="${i === woche}">${n}</button>`).join('');
-  $('#auswahl').innerHTML = [[1, 'Empfohlen', tipps.length], [0, 'Alle Angebote', alles.length]].map(([i, n, z]) => `<button data-e="${i}" aria-pressed="${!!i === nurBasis()}">${n} <small>${z}</small></button>`).join('');
-  $('#sprung2').hidden = nurBasis();
+  $('#auswahl').innerHTML = [[1, 'Empfohlen', tipps.length], [0, 'Alle Angebote', alles.length]].map(([i, n, z]) => `<button data-e="${i}" aria-pressed="${!!i === nurBasis()}">${n} <small>${z}</small></button>`).join('') + '<button type="button" id="alupe" aria-label="Angebote durchsuchen"><svg viewBox="0 0 24 24" class="z"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>';
+  $('#auswahl').hidden = asuch !== null; $('#asuchform').hidden = asuch === null;
+  $('#sprung2').hidden = nurBasis() || !!asuch;
   $('#sprung2').innerHTML = teile.map(([i]) => `<button data-r="${i}">${esc(ABT[i].name)}</button>`).join('');
   const holen = markt === 'alle' || markt === 'rewe' ? HOLEN : '';
-  $('#tafel').innerHTML = teile.length ? `<div class="zeit"><span>${da.map(i => { const l = g.filter(x => x.m === i), ab = l.map(x => x.ab).sort()[0]; return `${MAERKTE[i].name} ${woche === 'danach' ? `ab ${tag(ab)}` : `bis ${tag(l.map(x => x.bis).sort().at(-1))}`}`; }).join(', ')}</span>${holen}</div>`
-    + (nurBasis() ? '<p class="tipp">Lange drücken blendet eine Empfehlung dauerhaft aus.</p>' : '')
+  $('#tafel').innerHTML = teile.length ? `<div class="zeit"><span>${woche === 'danach' ? 'Ab' : 'Bis'}: ${da.map(i => { const l = g.filter(x => x.m === i), ab = l.map(x => x.ab).sort()[0]; return `${MAERKTE[i].kurz} ${woche === 'danach' ? tag(ab) : tag(l.map(x => x.bis).sort().at(-1))}`; }).join(', ')}</span>${holen}</div>`
+    + (nurBasis() && neuling() ? '<p class="tipp">Lange drücken blendet eine Empfehlung dauerhaft aus.</p>' : '')
     + teile.map(([i, h]) => `<section id="o-${i}"><h2>${esc(ABT[i].name)}</h2>${h.map(zeile).join('')}</section>`).join('')
     + (nurBasis() && Object.keys(S.nie || {}).length ? '<button type="button" id="nieliste">Ausgeblendete Empfehlungen</button>' : '')
+    : asuch ? `<div class="leer"><h2>Nichts gefunden</h2><p>Zu „${esc(asuch)}“ gibt es ${markt === 'alle' ? 'gerade kein Angebot' : `bei ${MAERKTE[markt].name} gerade kein Angebot`}.</p></div>`
     : alles.length ? `<div class="leer"><h2>Keine Empfehlungen</h2><p>Unter den aktuellen Angeboten ist hier nichts für den täglichen Bedarf.</p>${holen}</div>`
     : `<div class="leer"><h2>Gerade keine Angebote</h2><p>${markt === 'rewe' ? 'Öffne deine Rewe-Angebotsseite in Safari, starte den Kurzbefehl und füge das Ergebnis hier ein.' : 'Neue Angebote erscheinen hier, sobald der Markt sie veröffentlicht.'}</p>${holen}</div>`;
   markiere();
 };
+// Setzt ein Angebot auf den Zettel. Steht der Artikel dort schon, tritt das Angebot an seine Stelle
+const nimmAngebot = (x, alt) => {
+  const l = posten(), id = x.id || angebotId(x), e = alt && l[alt];
+  S.eigene[id] = {id, name: x.n, eigen: 1, abt: x.abt, sym: x.sym, angebot: {markt: MAERKTE[x.m].kurz, p: x.p, bis: x.bis}};
+  l[id] = {an: 1, m: e?.m || x.g || '', z: e?.z || '', h: Date.now(), ...(e ? {statt: alt} : {})};
+  if (e) { e.an = 0; fertig.delete(alt); melde(`${artikel(alt).name}: Angebot von ${MAERKTE[x.m].name} übernommen`, 'Beides behalten', () => { e.an = 1; delete l[id].statt; sichern(); neuZeichnen(); }); }
+  else melde(`${x.n}: auf „${S.listen.find(y => y.id === S.akt).name}“ gesetzt`, 'Menge, Notiz', () => oeffne(id));
+  sichern();
+};
+const stehtSchon = x => offene().map(([i]) => i).find(i => !S.eigene[i]?.angebot && angeboteFuer(artikel(i)).some(y => y.m === x.m && y.p === x.p && (angebotId(y) === x.id || x.sorten && y.art === x.art)));
 const angebotTippen = id => {
   const x = sichtbar().find(y => y.id === id); if (!x) return;
   const l = posten(), p = l[id];
-  if (p?.an) { p.an = 0; melde(`${x.n} von der Liste genommen`, 'Rückgängig', () => { p.an = 1; sichern(); neuZeichnen(); }); }
-  else {
-    S.eigene[id] = {id, name: x.n, eigen: 1, abt: x.abt, sym: x.sym, angebot: {markt: MAERKTE[x.m].kurz, p: x.p, bis: x.bis}};
-    l[id] = {an: 1, m: x.g || '', z: ''};
-    melde(`${x.n}: auf „${S.listen.find(y => y.id === S.akt).name}“ gesetzt`, 'Menge, Notiz', () => oeffne(id));
-  }
+  if (p?.an) { const e = l[p.statt]; p.an = 0; if (e) e.an = 1; melde(`${x.n} von der Liste genommen`, 'Rückgängig', () => { p.an = 1; if (e) e.an = 0; sichern(); neuZeichnen(); }); }
+  else nimmAngebot(x, stehtSchon(x));
   sichern(); zaehle(); const alt = document.querySelector(`#tafel [data-a="${id}"]`), f = document.activeElement === alt; alt.outerHTML = zeile(x); if (f) document.querySelector(`#tafel [data-a="${id}"]`).focus({preventScroll: true});
 };
 $('#tafel').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) angebotTippen(b.dataset.a); });
@@ -423,7 +446,10 @@ $('#tafel').addEventListener('contextmenu', e => { if (e.target.closest('[data-a
 document.addEventListener('pointerdown', () => { if (nieLang && $('#d-nie').open) nieLang = false; }, true);
 document.addEventListener('click', e => { if (nieLang) { nieLang = false; e.stopPropagation(); e.preventDefault(); } }, true);
 $('#maerkte').addEventListener('click', e => { const m = e.target.dataset.m; if (m) { markt = m; zeigeAngebote(); scrollTo(0, 0); } });
-$('#auswahl').addEventListener('click', e => { const b = e.target.closest('[data-e]'); if (b) { S.tipps = +b.dataset.e; sichern(); zeigeAngebote(); scrollTo(0, 0); } });
+$('#auswahl').addEventListener('click', e => { if (e.target.closest('#alupe')) { asuch = ''; $('#asuche').value = ''; zeigeAngebote(); scrollTo(0, 0); $('#asuche').focus({preventScroll: true}); return; } const b = e.target.closest('[data-e]'); if (b) { S.tipps = +b.dataset.e; sichern(); zeigeAngebote(); scrollTo(0, 0); } });
+$('#asuche').oninput = () => { asuch = $('#asuche').value.trim(); zeigeAngebote(); scrollTo(0, 0); };
+$('#asuchform').onsubmit = e => { e.preventDefault(); $('#asuche').blur(); };
+$('#azu').onclick = () => { asuch = null; zeigeAngebote(); scrollTo(0, 0); };
 $('#wochen').addEventListener('click', e => { const w = e.target.dataset.w; if (w) { woche = w; zeigeAngebote(); scrollTo(0, 0); } });
 $('#ziel').onchange = e => { S.akt = e.target.value; sichern(); meldungWeg(); zeigeAngebote(); zaehle(); };
 /* Ergebnis des Kurzbefehls lesen: [Kategorie, Überschrift, ganzer Text] je Angebot */
@@ -481,7 +507,7 @@ const zeige = was => {
   $('#zaehler').hidden = !neben; $('#zuangeboten').hidden = neben;
   $('#haupt').textContent = neben ? 'Fertig' : 'Artikel hinzufügen';
   meldungWeg();
-  if (kat) { blaettern = false; ganzOffen.clear(); $('#suche').value = ''; suche(); zaehle(); scrollTo(0, 0); markiere(); } else if (neben) { treffer = null; zeigeAngebote(); zaehle(); scrollTo(0, 0); markiere(); } else { treffer = null; zeigeListe(); scrollTo(0, listeOben); }
+  if (kat) { blaettern = false; ganzOffen.clear(); $('#suche').value = ''; suche(); zaehle(); scrollTo(0, 0); markiere(); } else if (neben) { treffer = null; asuch = null; zeigeAngebote(); zaehle(); scrollTo(0, 0); markiere(); } else { treffer = null; zeigeListe(); scrollTo(0, listeOben); }
 };
 const neuZeichnen = () => { if (ansicht === 'liste') zeigeListe(); else if (ansicht === 'angebote') { zeigeAngebote(); zaehle(); } else { treffer ? suche() : zeigeKatalog(); zaehle(); } };
 $('#haupt').onclick = () => {
@@ -533,7 +559,17 @@ $('#suchform').addEventListener('submit', e => {
 });
 $('#sprung').addEventListener('click', e => { const r = e.target.dataset.r; if (r) scrollTo({top: $('#r-' + r).getBoundingClientRect().top + scrollY - $('#katalog .kopf').offsetHeight}); });
 $('#sprung2').addEventListener('click', e => { const r = e.target.dataset.r, k = $('#angebote .kopf'); if (r) scrollTo({top: $('#o-' + r).getBoundingClientRect().top + scrollY - k.offsetHeight - parseFloat(getComputedStyle(k).top)}); });
-addEventListener('scroll', markiere, {passive: true});
+// Beim Scrollen nach unten macht sich der Kopf der Angebote klein, beim Scrollen nach oben ist er wieder da
+let zuletztOben = 0;
+addEventListener('scroll', () => {
+  if (ansicht === 'angebote') {
+    const k = $('#angebote .kopf'), d = scrollY - zuletztOben;
+    k.style.setProperty('--weg', `${$('#maerkte').offsetTop - 4}px`);
+    if (scrollY < 120 || d < -12) k.classList.remove('schmal'); else if (d > 12 && asuch === null) k.classList.add('schmal');
+    if (Math.abs(d) > 12) zuletztOben = scrollY;
+  }
+  markiere();
+}, {passive: true});
 
 /* ---------- Dialog Artikel ---------- */
 let dran = null;
@@ -546,17 +582,18 @@ const oeffne = id => {
   dran = id; const a = artikel(id), p = posten()[id];
   zeigeBild();
   const l = a.angebot ? [] : angeboteFuer(a);
-  $('#da-angebote').hidden = !l.length; $('#da-angebote').innerHTML = `<h3>Gerade im Angebot</h3>${l.slice(0, 3).map(x => `<p><b>${esc(MAERKTE[x.m].name)}</b><span>${esc([x.n, x.b, x.g].filter(Boolean).join(', '))}${x.v && x.v.n !== 1 && x.v.e !== 'Stück' ? `<br>${x.v.ca ? 'ca. ' : ''}${euro(x.v.p)}/${x.v.e}` : ''}</span><b>${euro(x.p)}</b></p>`).join('')}${l.length > 3 ? `<p>und ${l.length - 3} weitere unter „Angebote“</p>` : ''}`;
+  $('#da-angebote').hidden = !l.length; $('#da-angebote').innerHTML = `<h3>Gerade im Angebot</h3>${l.slice(0, 3).map((x, i) => `<button type="button" data-i="${i}" aria-label="${esc(`Angebot übernehmen: ${MAERKTE[x.m].name}, ${x.n}, ${euro(x.p)}`)}"><b>${esc(MAERKTE[x.m].name)}</b><span>${esc([x.n, x.b, fest(x.g)].filter(Boolean).join(', '))}${x.v && x.v.n !== 1 && x.v.e !== 'Stück' ? `<br>${x.v.ca ? 'ca. ' : ''}${euro(x.v.p)}/${x.v.e}` : ''}</span><b>${euro(x.p)}</b>${KREUZ}</button>`).join('')}${l.length > 3 ? `<p>und ${l.length - 3} weitere unter „Angebote“</p>` : ''}`;
   $('#da-name').textContent = a.name; $('#da-menge').value = p?.an ? p.m : ''; $('#da-notiz').value = p?.z || '';
   $('#da-abt').innerHTML = ordnung().map(i => `<option value="${i}" ${i === a.abt ? 'selected' : ''}>${esc(ABT[i].name)}</option>`).join('');
-  $('#da-weg').textContent = p?.an ? 'Von der Liste nehmen' : a.eigen ? 'Artikel löschen' : 'Schließen';
+  $('#da-weg').textContent = p?.an ? 'Entfernen' : a.eigen ? 'Artikel löschen' : 'Schließen';
   einheit(); meldungWeg(); $('#d-artikel').showModal(); $('#da-name').tabIndex = -1; $('#da-name').focus({preventScroll: true});
 };
+$('#da-angebote').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; const id = dran, x = angeboteFuer(artikel(id))[b.dataset.i]; $('#d-artikel').close(); nimmAngebot(x, posten()[id]?.an ? id : ''); neuZeichnen(); });
 const einheit = () => { const e = messe($('#da-menge').value).e; $('#da-einheiten').innerHTML = EINHEITEN.map(x => `<button type="button" aria-pressed="${x === e || MEHRZAHL[x] === e}">${x}</button>`).join(''); };
 const uebernimm = () => {
   const m = $('#da-menge').value.trim(), z = $('#da-notiz').value.trim(); let p = posten()[dran];
   if (!p && !m && !z) return;
-  if (!p?.an && (m || z !== (p?.z || ''))) { setze(dran); p = posten()[dran]; fertig.delete(dran); $('#da-weg').textContent = 'Von der Liste nehmen'; }
+  if (!p?.an && (m || z !== (p?.z || ''))) { setze(dran); p = posten()[dran]; fertig.delete(dran); $('#da-weg').textContent = 'Entfernen'; }
   p.m = m; p.z = z; sichern();
 };
 $('#da-menge').oninput = () => { einheit(); uebernimm(); }; $('#da-notiz').oninput = uebernimm;
@@ -600,9 +637,8 @@ const zeigeListen = () => {
   $('#dl-liste').innerHTML = S.listen.map(l => { const n = offene(l.id).length; return `<button type="button" data-l="${esc(l.id)}" aria-current="${l.id === S.akt}"><span>${esc(l.name)}</span><span>${n || ''}</span></button>`; }).join('');
   $('#dl-diese').textContent = S.listen.find(l => l.id === S.akt).name;
   $('#dl-loesch').hidden = S.listen.length < 2; $('#dl-alle').hidden = !offene().length;
-  $('#dl-alle').textContent = sicher === 'alle' ? 'Wirklich alles als erledigt markieren?' : 'Alles als erledigt markieren';
   $('#dl-loesch').textContent = sicher === 'loesch' ? 'Liste mit allen Einträgen wirklich löschen?' : 'Liste löschen';
-  $('#dl-alle').className = sicher === 'alle' ? 'sicher' : ''; $('#dl-loesch').className = sicher === 'loesch' ? 'sicher' : '';
+  $('#dl-loesch').className = sicher === 'loesch' ? 'sicher' : '';
   $('#dl-name').placeholder = umbenennen ? 'Neuer Name' : 'Neue Liste'; $('#dl-neu .rund').textContent = umbenennen ? '✓' : '+';
   $('#dl-neu .rund').ariaLabel = umbenennen ? 'Namen übernehmen' : 'Liste anlegen';
 };
@@ -614,7 +650,10 @@ $('#dl-neu').onsubmit = e => {
   umbenennen = false; $('#dl-name').value = ''; sichern(); zeigeListen();
 };
 $('#dl-um').onclick = () => { umbenennen = true; zeigeListen(); $('#dl-name').value = $('#dl-diese').textContent; $('#dl-name').focus(); };
-$('#dl-alle').onclick = () => { if (sicher !== 'alle') { sicher = 'alle'; return zeigeListen(); } for (const [, p] of offene()) { p.an = 0; p.g = Date.now(); } sichern(); $('#d-listen').close(); };
+$('#dl-alle').onclick = () => {
+  const l = offene(), jetzt = Date.now(); for (const [id, p] of l) { p.an = 0; p.vor = p.g; p.g = jetzt; zaehleKauf(id, 1); }
+  sichern(); $('#d-listen').close(); melde(`${l.length} Artikel erledigt`, 'Rückgängig', () => { for (const [id, p] of l) { p.an = 1; p.g = p.vor; zaehleKauf(id, -1); } sichern(); neuZeichnen(); });
+};
 $('#dl-loesch').onclick = () => { if (sicher !== 'loesch') { sicher = 'loesch'; return zeigeListen(); } S.listen = S.listen.filter(l => l.id !== S.akt); delete S.posten[S.akt]; S.akt = S.listen[0].id; sicher = ''; sichern(); zeigeListen(); };
 $('#d-listen').addEventListener('close', neuZeichnen);
 
@@ -651,6 +690,7 @@ $('#haupt').textContent = 'Artikel hinzufügen';
 zeigeListe();
 if (location.hostname.endsWith('github.io')) {
   navigator.serviceWorker?.register('sw.js').catch(() => {});
+  navigator.storage?.persist?.().catch(() => {});
   // Das Handy hält die App tagelang offen. Nach drei Stunden im Hintergrund lädt sie neu, damit die Angebote stimmen
   let fort = Date.now();
   // Gibt es eine neuere Fassung, lädt die App einmal neu

@@ -45,3 +45,6 @@ jobs:
         run: sleep 45
       - if: steps.erster.outcome == 'failure'
         uses: actions/deploy-pages@v4
+      # Zum Schluss, damit die App trotzdem erscheint
+      - if: github.event_name != 'push'
+        run: node abruf/pruefe.mjs
