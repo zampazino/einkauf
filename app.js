@@ -67,8 +67,8 @@ const zerlegen = t => {
   return {menge: '', name: t};
 };
 
-// Zählt, was abgehakt wird. Ab drei Käufen gehört der Artikel zu den Empfehlungen
-const OFT = 3;
+// Zählt, was abgehakt wird. Ab zwei Käufen gehört der Artikel zu den Empfehlungen
+const OFT = 2;
 const merkname = a => KAT[a.id] ? a.id : einordnen(a.name).art || 'n:' + norm(a.name);
 const zaehleKauf = (id, d) => { const a = artikel(id); if (!a) return; const k = merkname(a), n = ((S.oft ||= {})[k] || 0) + d; if (n > 0) S.oft[k] = n; else delete S.oft[k]; };
 
@@ -244,7 +244,7 @@ const NICHT = /schoko|choco|kakao|vanille|kuchen|keks|chips|snack|riegel|crunch|
 const BEDARF = [0, /seife|dusch|shampoo|spülung|zahn(pasta|creme|bürste|seide)|mundspül|\bdeo|rasier|(hand|körper|gesichts)-?creme|bodylotion|sonnen(creme|milch)|watte|binden\b|tampons|slipeinlagen|pflaster|windeln|pampers|feucht(tücher|es)|taschentücher|toilettenpapier|klopapier|küchen(rolle|tücher|papier)|haushaltstücher|waschmittel|waschpulver|weichspüler|spülmittel|klarspüler|spülmaschine|geschirr|\b(tabs|caps|pods)\b|reiniger|schwämme|schwammtücher|müllbeutel|säcke|alufolie|frischhaltefolie|gefrierbeutel|backpapier|batterien\b|glühbirne|leuchtmittel|led-lampe|filtertüten|servietten|entkalker|colgate|elmex|zewa|tempo\b|persil|ariel|somat|finish|pril\b|fairy|lenor/i];
 const KEIN_BEDARF = /gallseife|fleck|parfüm|parfum|make-?up|spender|halter|handtuch|geschirrset|-set\b/i;
 const EI = /\beier|\bei\b|spätzle|mayo/i, ALKOHOL = /wein|bier|pils|radler|sekt|champagner|prosecco|secco|spritz|likör|\brum\b|\bgin\b|wodka|vodka|whisk|schnaps|amaretto|hugo|merlot|chardonnay|pinot|riesling|mix-getränk/i;
-// Gelernt: gleicher Katalogartikel oder gleicher Name wie etwas, das schon dreimal abgehakt wurde
+// Gelernt: gleicher Katalogartikel oder gleicher Name wie etwas, das schon zweimal abgehakt wurde
 const gelernt = (x, w) => {
   if (x.abt === 'suess' || EI.test(w) || x.abt === 'getraenke' && ALKOHOL.test(w)) return false;
   const n = norm(w), art = x.art;
