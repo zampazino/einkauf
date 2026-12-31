@@ -1,4 +1,4 @@
-const ABRUF = {"stand":"2026-12-31T17:35:30.538Z","liste":[
+const ABRUF = {"stand":"2026-12-31T17:37:09.786Z","liste":[
 {"m":"aldi","n":"Paprika-Mix","g":"500 g","p":1.59,"a":2.19,"t":"Gemüse - Paprika","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Romatomaten","g":"500 g","p":1.11,"a":1.39,"t":"Gemüse - Tomaten","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Raclette-Kartoffeln","g":"1,5 kg","p":1.39,"a":2.29,"t":"Gemüse - Kartoffeln","ab":"2026-12-28","bis":"2027-01-02"},
@@ -49,11 +49,11 @@ const ABRUF = {"stand":"2026-12-31T17:35:30.538Z","liste":[
 {"m":"aldi","n":"Bio-Kochschinken","g":"100 g","p":2.19,"a":2.79,"t":"Gekühlte Wurstwaren - Schinken gekocht/gepökelt","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Bio-Reibekäse","g":"150 g","p":1.29,"a":1.59,"t":"Käse/Käseersatzprodukte - Käse gerieben/zerkleinert","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Tomaten Ketchup","b":"Delikato","g":"500 ml","p":0.89,"a":1.29,"t":"Dressings/Öle/Soßen - Ketchup/Senf","ab":"2026-12-28","bis":"2027-01-02"},
-{"m":"aldi","n":"Kasseler Nacken","b":"Meine Metzgerei","g":"","p":3.99,"a":4.99,"t":"","ab":"2026-12-28","bis":"2027-01-02"},
+{"m":"aldi","n":"Kasseler Nacken","b":"Meine Metzgerei","g":"ca. 499 g","p":3.99,"a":4.99,"t":"","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Münchner Weißwurst","b":"Gut Drei Eichen","g":"1 kg","p":5.99,"t":"Gekühlte Wurstwaren - Brühwurst","ab":"2026-12-28","bis":"2027-01-02"},
-{"m":"aldi","n":"Rouladen","b":"Meine Metzgerei","g":"","p":7.99,"a":9.78,"t":"","ab":"2026-12-28","bis":"2027-01-02"},
-{"m":"aldi","n":"Entrecôte-Braten","b":"Meine Metzgerei","g":"","p":17.99,"t":"","ab":"2026-12-28","bis":"2027-01-02"},
-{"m":"aldi","n":"Schweinefilet","b":"Meine Metzgerei","g":"","p":3.99,"t":"","ab":"2026-12-28","bis":"2027-01-02"},
+{"m":"aldi","n":"Rouladen","b":"Meine Metzgerei","g":"ca. 515 g","p":7.99,"a":9.78,"t":"","ab":"2026-12-28","bis":"2027-01-02"},
+{"m":"aldi","n":"Entrecôte-Braten","b":"Meine Metzgerei","g":"ca. 1000 g","p":17.99,"t":"","ab":"2026-12-28","bis":"2027-01-02"},
+{"m":"aldi","n":"Schweinefilet","b":"Meine Metzgerei","g":"ca. 526 g","p":3.99,"t":"","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Gulasch","b":"Meine Metzgerei","g":"800 g","p":4.99,"a":5.99,"t":"","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Hähnchen-Geschnetzeltes","b":"Meine Metzgerei","g":"400 g","p":3.79,"a":4.99,"t":"","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Hugo","b":"Ravini","g":"6 x 0,75 l","p":7.16,"a":10.74,"t":"Sekt/Schaumwein - Sekt/Schaumwein","ab":"2026-12-28","bis":"2027-01-02"},
