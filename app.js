@@ -95,7 +95,7 @@ const vermutlich = () => Object.entries(posten()).map(([id, p]) => {
   const t = p.k.filter((x, i) => !i || x - p.k[i - 1] > TAG / 2); if (t.length < 2) return null;
   const luecken = t.slice(1).map((x, i) => (x - t[i]) / TAG).sort((a, b) => a - b), abstand = Math.max(2, luecken[luecken.length >> 1]), her = (Date.now() - t.at(-1)) / TAG;
   return her < .8 * abstand || her > Math.max(4 * abstand, 30) ? null : [id, Math.min(her / abstand, 1.5) + t.length / 10];
-}).filter(Boolean).sort((a, b) => b[1] - a[1]).slice(0, 8).map(x => x[0]);
+}).filter(Boolean).sort((a, b) => b[1] - a[1]).map(x => x[0]);
 
 /* ---------- Kacheln ---------- */
 const euro = p => p.toFixed(2).replace('.', ',') + ' €';
@@ -163,12 +163,14 @@ const setze = (id, menge) => {
 };
 // Beim Hinzufügen steht das Suchfeld im Mittelpunkt, der ganze Katalog geht nur auf Wunsch auf
 let blaettern = false;
+// Vorschläge zeigen erst acht Artikel, „Mehr“ klappt den Rest auf
+const VORN = 8; let ganzOffen = new Set();
 const zeigeKatalog = () => {
-  const teile = [], a = alle();
+  const teile = [], a = alle(), kurz = (i, h) => ['wohl', 'zuletzt'].includes(i) && h.length > VORN && !ganzOffen.has(i);
   if (wohl.length) teile.push(['wohl', 'Du brauchst vermutlich', wohl.map(artikel).filter(Boolean)]);
   if (zuletzt.length) teile.push(['zuletzt', 'Zuletzt gekauft', zuletzt.map(artikel).filter(Boolean)]);
   if (blaettern) for (const i of ordnung()) { const h = a.filter(x => x.abt === i); if (h.length) teile.push([i, ABT[i].name, h]); }
-  $('#regale').innerHTML = teile.map(([i, n, h]) => `<section id="r-${i}"><h2>${esc(n)}</h2><div class="gitter">${h.map(x => kachel(x)).join('')}</div></section>`).join('') + (blaettern ? '' : '<button type="button" id="alleartikel">Alle Artikel durchblättern</button>');
+  $('#regale').innerHTML = teile.map(([i, n, h]) => `<section id="r-${i}"><h2>${esc(n)}</h2><div class="gitter">${(kurz(i, h) ? h.slice(0, VORN) : h).map(x => kachel(x)).join('')}</div>${kurz(i, h) ? `<button type="button" class="mehr" data-mehr="${i}">Mehr anzeigen (${h.length - VORN})</button>` : ''}</section>`).join('') + (blaettern ? '' : '<button type="button" id="alleartikel">Alle Artikel durchblättern</button>');
   $('#sprung').innerHTML = teile.map(([i, n]) => `<button data-r="${i}">${esc(n)}</button>`).join('');
   $('#sprung').hidden = !blaettern; markiere();
 };
@@ -240,7 +242,7 @@ const markiere = () => {
   n.scrollTo({left: b.offsetLeft - n.offsetLeft - 16});
 };
 
-$('#regale').addEventListener('click', e => { if (e.target.id !== 'alleartikel') return; blaettern = true; $('#suche').blur(); zeigeKatalog(); scrollTo(0, 0); });
+$('#regale').addEventListener('click', e => { const m = e.target.dataset.mehr; if (m) { ganzOffen.add(m); zeigeKatalog(); return; } if (e.target.id !== 'alleartikel') return; blaettern = true; $('#suche').blur(); zeigeKatalog(); scrollTo(0, 0); });
 $('#streifen').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) oeffne(b.dataset.id); });
 
 /* ---------- Ansicht Angebote ---------- */
@@ -283,9 +285,12 @@ const BASIS = [['obst', /äpfel|(?<!granat)apfel|banane|birne|orange|mandarine|c
   ['brot', /brot|brötchen|toast|baguette|semmel/i], ['fleisch', /hackfleisch|(hähnchen|puten|geflügel)-?\s?(brust|innen)-?filet|schweine-?schnitzel|gulasch\b|kochschinken|wiener(?! art)|salam[ei]|aufschnitt|(?<!schwein[- ])lachsfilet|räucherlachs|bio-lachs/i],
   ['milch', /(voll|weide|h-|land|heu|alpen|butter|frisch)-?milch|\bmilch\b|butter\b|kerrygold(?!.*(cheddar|käse))|jogh?urt|skyr|quark\b|sahne|schmand|crème fra|frischkäse|hüttenkäse|buko|philadelphia|gouda|emmentaler|edamer|butterkäse|schnittkäse|käsescheiben|reibekäse|mozzarella|zottarella|\bfeta|hirtenkäse|parmesan|grana padano|hafer.*drink/i],
   ['fruehstueck', /haferflocken|müsli|kaffee|honig\b|(schwarz|grün|kräuter|früchte|pfefferminz|kamillen)-?(er )?tee\b|marmelade|konfitüre|cornflakes|krönung|prodomo|lavazza/i],
-  ['vorrat', /nudeln|pasta\b|spaghett|fusilli|penne|ma[ck]+aroni|maccheroni|linguine|farfalle|rigatoni|tagliatelle|barilla/i, 'Nudeln'], ['vorrat', /reis\b|passata|passierte|tomaten|linsen|kidney|bohnen|kichererbsen|(gold|gemüse|zucker|dosen)mais|thunfisch|(gewürz|essig)gurken|pesto|brühe|bouillon/i],
+  ['vorrat', /nudeln|pasta\b|spaghett|fusilli|penne|ma[ck]+aroni|maccheroni|linguine|farfalle|rigatoni|tagliatelle|barilla/i, 'Nudeln'], ['vorrat', /reis\b|passata|polpa|passierte|tomaten|linsen|kidney|bohnen|kichererbsen|(gold|gemüse|zucker|dosen)mais|thunfisch|(gewürz|essig)gurken|pesto|brühe|bouillon/i],
   ['wuerze', /(oliven|raps|sonnenblumen)-?öl|essig|senf\b|tomatenmark|brühe|bouillon|\bsalz\b|pfeffer\b|ketchup|pesto/i], ['backen', /mehl|zucker|hefe|backpulver|haselnüsse|mandeln/i], ['tk', /spinat|gemüse|erbsen|beeren|brokkoli|fischstäbchen/i],
   ['getraenke', /kiste.*mineralwasser/i, 'Kiste Mineralwasser'], ['getraenke', /mineralwasser/i, 'Mineralwasser'], ['getraenke', /(apfel|orangen)-?saft/i]];
+// Auch diese immer, unabhängig von der Abteilung und von „vegan“ im Namen
+const IMMER = /tofu|hum+us|tempeh|oliven\b|sauerkraut|nüsse|nusskern|cashew|mandeln|walnu[sß]|haselnuss?kern|pistazien|kürbiskerne|sonnenblumenkerne|pinienkerne|couscous|bulgur|gurkinis|cornichons|(gewürz|essig)gurken|sojaso(ß|ss|uc)e|sojasauce|gewürzmischung|paprikapulver|\bwraps?\b|kokosmilch|studentenfutter|\btee\b|[a-zäöü]{4,}tee\b/i;
+const IMMER_NICHT = /schoko|gebrannt|wasabi|teigmantel|creme|öl\b|\beis\b|jogh?urt|drink|riegel|müsli|muskat|kokosnüsse|eistee|eis-tee|kuchen|traum|aufstrich|schmelz|milchreis|likör/i;
 // Besonderes und Zubereitetes empfiehlt die App erst, wenn ihr es selbst kauft
 const NICHT = /schoko|choco|kakao|vanille|kuchen|keks|chips|snack|riegel|crunch|raclette(?!-kartoffel|«)|fondue|platte|pizza|burger|pudding|dessert|frucht|pfirsich|cordon|paniert|nuggets|mayo|spätzle|gnocchi|\beier|\bei\b|(kräuter|salz|knoblauch|erdnuss)-?butter|knoblauch(salami|brot|baguette)|meggle|block house|müllermilch|milch(reis|shake|schnitte)|eiskaffee|cappuccino|instant|graved|bbq mini|salat-?(kit|bowl|mix)|fertig|suppe\b|eintopf|ramen|pasta pot|frischkäsecreme|ziegen|schafs?(käse|milch)|kalbs|lamm|strohschwein|wagyu|iberico|trüffel|vegan|veggie|pflanzlich|(?<!sonnen)blume(?!nkohl)|strauß|orchidee|kalanchoe|\btopf|tulpe|\brosen\b|pflanze|smoothie/i;
 const BEDARF = [0, /seife|dusch|shampoo|spülung|zahn(pasta|creme|bürste|seide)|mundspül|\bdeo|rasier|(hand|körper|gesichts)-?creme|bodylotion|sonnen(creme|milch)|watte|binden\b|tampons|slipeinlagen|pflaster|windeln|pampers|feucht(tücher|es)|taschentücher|toilettenpapier|klopapier|küchen(rolle|tücher|papier)|haushaltstücher|waschmittel|waschpulver|weichspüler|spülmittel|klarspüler|spülmaschine|geschirr|\b(tabs|caps|pods)\b|reiniger|schwämme|schwammtücher|müllbeutel|säcke|alufolie|frischhaltefolie|gefrierbeutel|backpapier|batterien\b|glühbirne|leuchtmittel|led-lampe|filtertüten|servietten|entkalker|colgate|elmex|zewa|tempo\b|persil|ariel|somat|finish|pril\b|fairy|lenor/i];
@@ -308,6 +313,7 @@ const basis = x => {
   if (abgewaehlt(x)) return false;
   const w = `${x.b || ''} ${x.n}${/Tee/.test(x.t || '') ? ' Tee' : ''}`;
   if (['drogerie', 'haushalt'].includes(x.abt) && BEDARF[1].test(w) && !KEIN_BEDARF.test(w)) return BEDARF;
+  if (IMMER.test(w) && !IMMER_NICHT.test(w) && !['getraenke', 'drogerie', 'haushalt', 'tier', 'bau', 'sonst'].includes(x.abt)) return [0, 0, /tempeh/i.test(w) ? 'Tempeh' : /hum+us/i.test(w) ? 'Hummus' : ''];
   const y = NICHT.test(w) ? null : BASIS.filter(y => y[0] === x.abt && y[1].test(w)).sort((a, b) => !!b[2] - !!a[2])[0];
   return y || gelernt(x, w) && [0, 0];
 };
@@ -427,12 +433,12 @@ const zeige = was => {
   const kat = was === 'katalog', neben = was !== 'liste';
   if (ansicht === 'liste') listeOben = scrollY;
   ansicht = was; if (neben) raeumen(true);
-  if (kat) { wohl = vermutlich(); zuletzt = Object.entries(posten()).filter(([i, p]) => !wohl.includes(i) && p.g && !p.an && !S.eigene[i]?.angebot).sort((a, b) => b[1].g - a[1].g).slice(0, 12).map(x => x[0]); }
+  if (kat) { wohl = vermutlich(); zuletzt = Object.entries(posten()).filter(([i, p]) => !wohl.includes(i) && p.g && !p.an && !S.eigene[i]?.angebot).sort((a, b) => b[1].g - a[1].g).map(x => x[0]); }
   for (const a of ['liste', 'katalog', 'angebote']) $('#' + a).hidden = a !== was;
   $('#zaehler').hidden = !neben; $('#zuangeboten').hidden = neben;
   $('#haupt').textContent = neben ? 'Fertig' : 'Artikel hinzufügen';
   meldungWeg();
-  if (kat) { blaettern = false; $('#suche').value = ''; suche(); zaehle(); scrollTo(0, 0); markiere(); } else if (neben) { treffer = null; zeigeAngebote(); zaehle(); scrollTo(0, 0); markiere(); } else { treffer = null; zeigeListe(); scrollTo(0, listeOben); }
+  if (kat) { blaettern = false; ganzOffen.clear(); $('#suche').value = ''; suche(); zaehle(); scrollTo(0, 0); markiere(); } else if (neben) { treffer = null; zeigeAngebote(); zaehle(); scrollTo(0, 0); markiere(); } else { treffer = null; zeigeListe(); scrollTo(0, listeOben); }
 };
 const neuZeichnen = () => { if (ansicht === 'liste') zeigeListe(); else if (ansicht === 'angebote') { zeigeAngebote(); zaehle(); } else { treffer ? suche() : zeigeKatalog(); zaehle(); } };
 $('#haupt').onclick = () => {

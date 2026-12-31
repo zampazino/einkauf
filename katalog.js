@@ -496,7 +496,7 @@ const SORTEN = [
   ["couscous","vorrat","karton-d9a441-curry-rice","Bulgur|Quinoa|Hirse|Polenta|Grieß|Amarant|Buchweizen|Grünkern|Graupen|Hartweizengrieß|Weichweizengrieß"],
   ["linsen","vorrat","beutel-a8683a-beans","Rote Linsen|Berglinsen|Tellerlinsen|Belugalinsen|Gelbe Linsen|Linseneintopf"],
   ["bohnen","vorrat","dose-a83a32-beans","Kidneybohnen|Weiße Bohnen|Baked Beans|Schwarze Bohnen|Riesenbohnen|Chili con Carne"],
-  ["dosentomaten","vorrat","dose-c93a2e-tomato","Passierte Tomaten|Stückige Tomaten|Pizzatomaten|Gehackte Tomaten|Geschälte Tomaten|Passata|Getrocknete Tomaten"],
+  ["dosentomaten","vorrat","dose-c93a2e-tomato","Polpa|Tomatenpolpa|Passierte Tomaten|Stückige Tomaten|Pizzatomaten|Gehackte Tomaten|Geschälte Tomaten|Passata|Getrocknete Tomaten"],
   ["dosenmais","vorrat","dose-e4b53a-ear-of-corn","Gemüsemais"],
   ["thunfisch","vorrat","dose-3f86c6-fish","Sardinen|Ölsardinen|Heringsfilet|Anchovis|Makrelenfilet"],
   ["essiggurken","vorrat","glas-7fa85a-cucumber","Cornichons|Senfgurken|Mixed Pickles|Silberzwiebeln|Perlzwiebeln|Gurkensticks|Kapern|Kimchi|Eingelegte Paprika"],
