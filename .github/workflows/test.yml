@@ -1,0 +1,17 @@
+name: Aldi-Test
+on:
+  push:
+    paths: ['.github/workflows/test.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          for p in kw53-26-op-mp/spreads.json kw53-26-op-mp/page/2-3/hotspots_data.json kw01-27-op/spreads.json; do
+            echo "== $p"
+            curl -sS -m 20 -o x.json -D - -H 'Origin: https://zampazino.github.io' -A 'einkauf-privat/0.1 (+https://github.com/zampazino/einkauf)' "https://prospekt.aldi-sued.de/$p" | grep -iE '^HTTP|access-control|content-type|cache-control|x-frame' || true
+            wc -c x.json; sleep 2
+          done
