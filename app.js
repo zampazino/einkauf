@@ -228,7 +228,7 @@ const KREUZ = '<svg viewBox="0 0 24 24" class="z"><path d="M12 5v14M5 12h14"/></
 const quelle = () => [...(typeof ABRUF === 'undefined' ? [] : ABRUF.liste), ...(S.angebote?.rewe || []).flatMap(a => a.liste.map(x => ({...x, ab: a.ab, bis: a.bis})))].filter(x => x.bis >= heute() && (markt === 'alle' || x.m === markt));
 const spaeter = x => x.ab > sonntag();
 const gueltig = () => quelle().filter(x => spaeter(x) === (woche === 'danach')).map(x => ({...x, id: angebotId(x), name: x.n, ...einsortieren(x)}));
-// Empfohlen: Grundnahrungsmittel. [Abteilung, Muster, gemeinsamer Name für gleich teure Sorten]
+// Empfohlen: Grundnahrungsmittel und Dinge des täglichen Bedarfs. [Abteilung, Muster, gemeinsamer Name für gleich teure Sorten]
 const BASIS = [['obst', /./], ['brot', /brot|brötchen|baguette|toast|ciabatta|flabatta|semmel/i], ['fleisch', /hack(fleisch|\b)|(hähnchen|puten|hühner)-?\s?(brust|innen|filet|schenkel|keule|unterkeule|oberkeule|geschnetz|schnitzel)|gulasch|schnitzel|geschnetzeltes|kochschinken|lachs|forelle|kabeljau|fischfilet|suppenfleisch/i],
   ['milch', /(voll|weide|h-|land|heu|alpen|butter|frisch)-?milch|\bmilch\b|butter\b|jogh?urt|skyr|quark\b|sahne|schmand|crème fra|frischkäse|hüttenkäse|buko|philadelphia|gouda|emmentaler|edamer|butterkäse|bergkäse|landkäse|schnittkäse|käsescheiben|reibekäse|mozzarella|\bfeta|hirtenkäse|parmesan|grana padano|(hafer|soja|mandel).*drink|tofu/i],
   ['fruehstueck', /haferflocken|kleie|müsli|kaffee|honig\b|marmelade|konfitüre|cornflakes|krönung|prodomo|lavazza/i], ['fruehstueck', /instant-kaffee/i, 'Instant-Kaffee'],
@@ -236,7 +236,10 @@ const BASIS = [['obst', /./], ['brot', /brot|brötchen|baguette|toast|ciabatta|f
   ['wuerze', /(oliven|raps|sonnenblumen|brat)-?öl|essig|senf\b|tomatenmark|brühe|\bsalz\b|pfeffer\b/i], ['backen', /mehl|zucker|hefe|backpulver|stärke|natron/i], ['tk', /spinat|gemüse|erbsen|beeren|brokkoli|bohnen|obst|lachs|fischfilet/i],
   ['getraenke', /kiste.*mineralwasser/i, 'Kiste Mineralwasser'], ['getraenke', /mineralwasser/i, 'Mineralwasser']];
 const NICHT = /schoko|choco|kakao|vanille|kuchen|keks|chips|snack|riegel|crunch|raclette(?!-kartoffel|«)|fondue|platte|pizza|burger|pudding|dessert|frucht|pfirsich|cordon|paniert|mayo|spätzle|gnocchi|\beier|\bei\b|(kräuter|salz|knoblauch|erdnuss)-?butter|meggle|müllermilch|milch(reis|shake|schnitte)|eiskaffee|cappuccino|räucher|graved|bbq mini|salat-?(kit|bowl|mix)|fertig|(?<!sonnen)blume(?!nkohl)|strauß|orchidee|kalanchoe|\btopf|tulpe|\brosen\b|pflanze|smoothie/i;
-const basis = x => { const w = `${x.b || ''} ${x.n}`; return !NICHT.test(w) && BASIS.filter(y => y[0] === x.abt && y[1].test(w)).sort((a, b) => !!b[2] - !!a[2])[0]; };
+const BEDARF = [0, /seife|dusch|shampoo|spülung|zahn(pasta|creme|bürste|seide)|mundspül|\bdeo|rasier|(hand|körper|gesichts)-?creme|bodylotion|sonnen(creme|milch)|watte|binden\b|tampons|slipeinlagen|pflaster|windeln|pampers|feucht(tücher|es)|taschentücher|toilettenpapier|klopapier|küchen(rolle|tücher|papier)|haushaltstücher|waschmittel|waschpulver|weichspüler|spülmittel|klarspüler|spülmaschine|geschirr|\b(tabs|caps|pods)\b|reiniger|schwämme|schwammtücher|müllbeutel|säcke|alufolie|frischhaltefolie|gefrierbeutel|backpapier|colgate|elmex|zewa|tempo\b|persil|ariel|somat|finish|pril\b|fairy|lenor/i];
+const KEIN_BEDARF = /gallseife|fleck|parfüm|parfum|make-?up|spender|halter|handtuch|geschirrset|-set\b/i;
+const basis = x => { const w = `${x.b || ''} ${x.n}`; if (['drogerie', 'haushalt'].includes(x.abt)) return BEDARF[1].test(w) && !KEIN_BEDARF.test(w) && BEDARF;
+  return !NICHT.test(w) && BASIS.filter(y => y[0] === x.abt && y[1].test(w)).sort((a, b) => !!b[2] - !!a[2])[0]; };
 const empfohlen = l => {
   const da = new Map();
   for (const x of l) { const y = basis(x); if (!y) continue; const k = y[2] ? [y[2], x.m, x.b, x.g, x.p].join('|') : x.id, z = da.get(k); z ? z.push(x) : da.set(k, Object.assign([x], {titel: y[2]})); }
@@ -260,7 +263,7 @@ const zeigeAngebote = () => {
   const holen = markt === 'alle' || markt === 'rewe' ? HOLEN : '';
   $('#tafel').innerHTML = teile.length ? `<div class="zeit"><span>${da.map(i => { const l = g.filter(x => x.m === i), ab = l.map(x => x.ab).sort()[0]; return `${MAERKTE[i].name} ${woche === 'danach' ? `ab ${tag(ab)}` : `bis ${tag(l.map(x => x.bis).sort().at(-1))}`}`; }).join(', ')}</span>${holen}</div>`
     + teile.map(([i, h]) => `<section id="o-${i}"><h2>${esc(ABT[i].name)}</h2>${h.map(zeile).join('')}</section>`).join('')
-    : alles.length ? `<div class="leer"><h2>Keine Empfehlungen</h2><p>Unter den aktuellen Angeboten sind hier keine Grundnahrungsmittel.</p>${holen}</div>`
+    : alles.length ? `<div class="leer"><h2>Keine Empfehlungen</h2><p>Unter den aktuellen Angeboten ist hier nichts für den täglichen Bedarf.</p>${holen}</div>`
     : `<div class="leer"><h2>Gerade keine Angebote</h2><p>${markt === 'rewe' ? 'Öffne deine Rewe-Angebotsseite in Safari, starte den Kurzbefehl und füge das Ergebnis hier ein.' : 'Neue Angebote erscheinen hier, sobald der Markt sie veröffentlicht.'}</p>${holen}</div>`;
   markiere();
 };
