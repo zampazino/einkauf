@@ -45,14 +45,23 @@ const ENDUNGEN = {obst: 'gemüse obst salat kohl beere beeren rübe rüben', bro
   suess: 'riegel schokolade bonbons pralinen kekse', getraenke: 'saft wasser wein bier schnaps likör sirup limo gin rum wodka',
   drogerie: 'salbe tabletten creme spray lotion maske watte tropfen pads', haushalt: 'reiniger beutel tabs tücher papier folie', tier: 'futter leckerli', bau: 'lack holz schraube kleber werkzeug'};
 const stamm = w => w.length > 4 ? w.replace(/(en|er|n|e|s)$/, '') : w;
+// Alle bekannten Namen mit Abteilung und Bild: Artikel, ihre Synonyme und die Sorten
+const SORTE = SORTEN.flatMap(([art, abt, sym, namen]) => namen.split('|').map(name => ({name, n: norm(name), art, abt, sym})));
+const BEKANNT = [...ARTIKEL.flatMap(a => [a.name, ...(a.auch || [])].map(x => ({n: norm(x), art: a.id, abt: a.abt, sym: a.sym}))), ...SORTE].map(x => ({...x, s: stamm(x.n)}));
+// Kurze Sorten wie „Ente“ oder „Rum“ stecken zufällig in anderen Wörtern, sie zählen nur allein
+const ENDEN = BEKANNT.filter(x => x.n.length > 4 || KAT[x.art]?.name && norm(KAT[x.art].name) === x.n || KAT[x.art]?.auch?.some(y => norm(y) === x.n));
+const VOLL = new Map([...BEKANNT].reverse().flatMap(x => [[x.s, x], [x.n, x]])), MEHRWORT = BEKANNT.filter(x => /[\s-]/.test(x.n)).sort((a, b) => b.n.length - a.n.length);
 const einordnen = name => {
   const n = norm(name);
+  const nimm = x => ({abt: x.abt, sym: x.sym, art: x.art || undefined}), ganz = VOLL.get(n) || VOLL.get(stamm(n)); if (ganz) return nimm(ganz);
   if (/^(tk|tiefkuhl)/.test(n)) return {abt: 'tk'};
-  const woerter = n.split(/[\s-]+/).filter(Boolean), quellen = ARTIKEL.flatMap(a => [a.name, ...(a.auch || [])].map(x => [norm(x), a]));
-  for (const w of woerter) { const t = quellen.find(([q]) => q === w || stamm(q) === stamm(w)); if (t) return {abt: t[1].abt, sym: t[1].sym, art: t[1].id}; }
+  const teil = MEHRWORT.find(x => ` ${n} `.includes(` ${x.n} `)); if (teil) return nimm(teil);
+  const woerter = n.split(/[\s-]+/).filter(Boolean);
+  // Bei „Raclette-Kartoffeln“ entscheidet der hintere Teil
+  for (const w of n.split(/\s+/).flatMap(x => x.split('-').reverse()).filter(Boolean)) { const t = VOLL.get(w) || VOLL.get(stamm(w)); if (t) return nimm(t); }
   for (const w of [...woerter].reverse()) {
     let best = null, l = 2;
-    for (const [q, a] of quellen) for (const v of [q, stamm(q)]) if (v.length > l && (w.endsWith(v) || stamm(w).endsWith(v))) { best = {abt: a.abt, sym: a.sym, art: a.id}; l = v.length; }
+    for (const x of ENDEN) for (const v of [x.n, x.s]) if (v.length > l && (w.endsWith(v) || stamm(w).endsWith(v))) { best = nimm(x); l = v.length; }
     for (const [abt, e] of Object.entries(ENDUNGEN)) for (const v of e.split(' ').map(norm)) if (v.length > l && w.endsWith(v) || v === 'ol' && !best && w.endsWith('ol')) { best = {abt}; l = v.length; }
     if (best) return best;
   }
@@ -176,10 +185,13 @@ const suche = () => {
   const roh = $('#suche').value; $('#leeren').hidden = !roh;
   if (!roh.trim()) { treffer = null; zeigeKatalog(); return; }
   const {menge, name} = zerlegen(roh), t = finde(name), genau = t[0]?.[0] === 0, schoen = name[0].toUpperCase() + name.slice(1);
-  treffer = {menge, name: schoen, erste: t[0] && t[0][0] < 3 ? t[0][1].id : null};
-  const neu = genau ? '' : `<button class="k neu" data-neu><span class="b" aria-hidden="true">+</span><span class="n">${esc(schoen)}</span><span class="m">neu eintragen</span></button>`;
+  // Sorten, die noch kein eigener Artikel sind, etwa „Tilsiter“
+  const q = norm(name), schon = new Set(alle().map(a => norm(a.name))), sorten = q.length < 2 ? [] : SORTE.filter(x => !schon.has(x.n) && (x.n.startsWith(q) || q.length > 2 && x.n.split(/[\s-]/).some(y => y.startsWith(q)))).sort((a, b) => (b.n === q) - (a.n === q) || b.n.startsWith(q) - a.n.startsWith(q) || nachName(a, b)).slice(0, 12), sorte = sorten[0]?.n === q ? sorten[0].name : '';
+  treffer = {menge, name: sorte || schoen, sorte, erste: t[0] && t[0][0] < (sorte ? 1 : 3) ? t[0][1].id : null};
+  const neu = genau || sorte ? '' : `<button class="k neu" data-neu><span class="b" aria-hidden="true">+</span><span class="n">${esc(schoen)}</span><span class="m">neu eintragen</span></button>`;
   const k = t.slice(0, 24).map(([, a]) => kachel(a));
-  k.splice(treffer.erste ? 1 : 0, 0, neu);
+  k.splice(sorte ? 0 : t.filter(x => x[0] < 3).length, 0, ...sorten.map(x => `<button class="k" data-sorte="${esc(x.name)}" aria-label="${esc(x.name)} hinzufügen">${bild(x)}<span class="n">${esc(x.name)}</span></button>`));
+  k.splice(treffer.erste || sorte ? 1 : sorten.filter(x => x.n.startsWith(q)).length, 0, neu);
   $('#sprung').hidden = true;
   $('#regale').innerHTML = `<section><h2>${menge ? `Menge: ${esc(menge)}` : 'Treffer'}</h2><div class="gitter">${k.join('')}</div></section>`;
   scrollTo(0, 0);
@@ -192,7 +204,7 @@ const neuAnlegen = () => {
 };
 const hinzu = (id, menge, neu) => {
   const war = !neu && setze(id, menge), a = artikel(id);
-  if (neu) { zaehle(); return melde(`${a.name} eingetragen unter ${ABT[a.abt].name}`, 'Ändern', () => oeffne(id)); }
+  if (neu && VOLL.get(norm(a.name)) === undefined) { zaehle(); return melde(`${a.name} eingetragen unter ${ABT[a.abt].name}`, 'Ändern', () => oeffne(id)); }
   melde(war ? (menge ? `${a.name}: ${menge}` : `${a.name} steht schon auf der Liste`) : `${a.name} hinzugefügt`, 'Menge, Notiz', () => oeffne(id));
   zaehle();
 };
@@ -369,6 +381,8 @@ $('#dh-text').oninput = () => {
   $('#dh-text').value = '';
 };
 $('#d-holen').addEventListener('close', () => { if (ansicht === 'angebote') zeigeAngebote(); });
+// Früher Eingetipptes, das die App inzwischen kennt, bekommt Bild und Abteilung nachträglich
+for (const a of Object.values(S.eigene)) if (!a.angebot && a.abt === 'sonst' && !a.sym && !S.abt[a.id] && VOLL.has(norm(a.name))) Object.assign(a, einordnen(a.name));
 // Erledigte oder entfernte Angebote nach einem Tag vergessen
 for (const [id, a] of Object.entries(S.eigene)) if (a.angebot && !Object.values(S.posten).some(l => l[id] && (l[id].an || l[id].g > Date.now() - 864e5))) { delete S.eigene[id]; delete S.abt[id]; delete S.bild[id]; for (const l of Object.values(S.posten)) delete l[id]; }
 
@@ -418,7 +432,8 @@ for (const wo of ['#weg', '#regale']) {
     const k = e.target.closest('.k'); if (!k) return;
     if ('v' in k.dataset) return zurueckholen(k.dataset.id);
     if (wo === '#weg') return abhaken(k.dataset.id);
-    if ('neu' in k.dataset) { hinzu(neuAnlegen(), '', true); $('#suche').value = ''; suche(); return; }
+    if (k.dataset.sorte) treffer.name = k.dataset.sorte;
+    if (k.dataset.sorte || 'neu' in k.dataset) { hinzu(neuAnlegen(), '', true); $('#suche').value = ''; suche(); return; }
     antippen(k.dataset.id);
   });
 }
