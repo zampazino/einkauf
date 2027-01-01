@@ -25,7 +25,8 @@ let S, speicherGeht = true;
 // Auf der eigenen Adresse beginnt die App leer, die Beispiele gibt es nur in der Vorschau
 const leer = () => ({akt: 'markt', ordnung: null, eigene: {}, abt: {}, listen: [{id: 'markt', name: 'Supermarkt'}, {id: 'drogerie', name: 'Drogerie'}, {id: 'baumarkt', name: 'Baumarkt'}], posten: {}});
 const laden = () => { try { const t = localStorage.getItem(SCHLUESSEL); if (t) return JSON.parse(t); } catch { speicherGeht = false; } return location.hostname.endsWith('github.io') ? leer() : probe(); };
-const sichern = () => { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(S)); } catch { speicherGeht = false; } };
+const sichern = () => { lokalSichern(); planeSchicken(); };
+const lokalSichern = () => { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(S)); } catch { speicherGeht = false; } };
 S = laden(); S.bild ||= {}; S.seit ||= Date.now();
 const neuling = () => Date.now() - S.seit < 7 * 864e5;
 if (S.angebote?.rewe && !Array.isArray(S.angebote.rewe)) S.angebote.rewe = [S.angebote.rewe];
@@ -117,7 +118,7 @@ let ansicht = 'liste', fertig = new Set(), uhr = 0;
 const zeigeListe = () => {
   const jetzt = posten(), da = Object.keys(jetzt).filter(i => artikel(i) && (jetzt[i].an || fertig.has(i))).map(artikel), n = offene().length;
   $('#listenname').textContent = S.listen.find(l => l.id === S.akt).name; zeigePunkt(); wachbleiben();
-  $('#stand').textContent = !speicherGeht ? 'Dieser Browser speichert die Liste nicht.' : n ? `${n} Artikel auf der Liste` : 'Nichts offen';
+  $('#stand').textContent = !speicherGeht ? 'Dieser Browser speichert die Liste nicht.' : (n ? `${n} Artikel auf der Liste` : 'Nichts offen') + trennungHinweis();
   $('#weg').innerHTML = da.length ? `<div class="gitter">${ordnung().flatMap(i => da.filter(a => a.abt === i).sort(nachName)).map(a => kachel(a, fertig.has(a.id) ? 'fertig an' : 'offen')).join('')}</div>` + (neuling() ? '<p class="hinweis">Antippen hakt ab. Lange drücken öffnet Menge, Notiz, Bild und Abteilung.' + (S.probe ? ' Die Einträge sind Beispiele.' : '') + '</p>' : '<div class="luft"></div>') + verlauf()
   : '<div class="leer"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#s-basket"/></svg><h2>Die Liste ist leer</h2><p>Tippe unten auf „Artikel hinzufügen“.</p></div>' + verlauf();
 };
@@ -152,7 +153,7 @@ const abhaken = id => {
   sichern();
   const k = document.querySelector(`#weg [data-id="${CSS.escape(id)}"]:not([data-v])`), f = fertig.has(id);
   k?.classList.toggle('fertig', f); k?.setAttribute('aria-pressed', f);
-  const n = offene().length; $('#stand').textContent = n ? `${n} Artikel auf der Liste` : 'Alles erledigt';
+  const n = offene().length; $('#stand').textContent = (n ? `${n} Artikel auf der Liste` : 'Alles erledigt') + trennungHinweis();
   raeumen();
 };
 
@@ -858,6 +859,142 @@ const wachbleiben = async () => {
 for (const x of ['pointerdown', 'scroll']) addEventListener(x, () => { if (ansicht === 'liste') wachbleiben(); }, {passive: true});
 addEventListener('visibilitychange', wachbleiben);
 
+/* ---------- Gemeinsam nutzen ---------- */
+// Der Zustand zerfällt in kleine Einträge (Dokument, Schlüssel, Wert). Abgeglichen wird jeder für sich, so stören sich zwei Handys nicht.
+// B ist der letzte gemeinsame Stand. Was hier davon abweicht, schickt die App. Was auf dem Server davon abweicht, übernimmt sie
+const BASIS_SCHLUESSEL = 'einkauf-basis', DOKUMENTE = ['listen', 'posten', 'eigene', 'rest', 'oft', 'rewe'], RESTE = ['abt', 'bild', 'nie', 'immer', 'daheim'];
+const leereBasis = () => Object.fromEntries(DOKUMENTE.map(d => [d, {}]));
+let B = null, angemeldet = null, verbunden = false, getrenntSeit = 0, unterwegs = false, gesehen = false, geladen = false, stau = null, finger = false, schickUhr = 0, zuletztGleich = 0, tFehler = '', abhoeren = null;
+const geteilt = () => { try { return !!localStorage.getItem('einkauf-geteilt'); } catch { return false; } };
+const merkeBasis = () => { try { localStorage.setItem(BASIS_SCHLUESSEL, JSON.stringify(B)); } catch {} };
+const blaetter = () => {
+  const b = leereBasis();
+  S.listen.forEach((l, i) => { b.listen[l.id] = JSON.stringify({name: l.name, i}); for (const [id, p] of Object.entries(S.posten[l.id] || {})) b.posten[l.id + '/' + id] = JSON.stringify(p); });
+  for (const [id, a] of Object.entries(S.eigene)) b.eigene[id] = JSON.stringify(a);
+  for (const r of RESTE) for (const [k, v] of Object.entries(S[r] || {})) b.rest[r + '/' + k] = JSON.stringify(v);
+  for (const r of ['ordnung', 'reweAus']) if (S[r]) b.rest[r] = JSON.stringify(S[r]);
+  Object.assign(b.oft, S.oft);
+  for (const a of S.angebote?.rewe || []) if (a.bis >= heute()) b.rewe[a.ab] = JSON.stringify(a);
+  return b;
+};
+const setzeBlatt = (d, k, t) => {
+  const w = t === undefined ? undefined : d === 'oft' ? t : JSON.parse(t), in_ = (o, s) => { if (w === undefined) delete o[s]; else o[s] = w; }, i = k.indexOf('/');
+  if (d === 'posten') {
+    const l = S.posten[k.slice(0, i)] ||= {}, id = k.slice(i + 1); if (w === undefined) { delete l[id]; fertig.delete(id); return; }
+    // Dasselbe Objekt weiterverwenden, weil „Rückgängig“ noch darauf zeigen kann
+    const p = l[id] ||= {}; for (const s of Object.keys(p)) delete p[s]; Object.assign(p, w); if (p.an && k.slice(0, i) === S.akt) fertig.delete(id);
+  } else if (d === 'rest') { if (i < 0) { if (w === undefined) S[k] = null; else S[k] = w; } else if (RESTE.includes(k.slice(0, i))) in_(S[k.slice(0, i)] ||= {}, k.slice(i + 1)); }
+  else if (d === 'rewe') { const r = (S.angebote?.rewe || []).filter(a => a.ab !== k); S.angebote = {rewe: w === undefined ? r : [...r, w]}; }
+  else if (d !== 'listen') in_(S[d] ||= {}, k);
+};
+const bewegt = p => Math.max(p.h || 0, p.g || 0);
+// M: Stand des Servers. Gibt zurück, ob sich hier etwas geändert hat
+const abgleichen = M => {
+  const erst = !B, listen = {}; let neu = false; B ||= leereBasis();
+  // Beim ersten Anmelden verschwinden leere Listen, die es beim anderen nicht gibt
+  if (erst && Object.keys(M.listen || {}).length) S.listen = S.listen.filter(l => M.listen[l.id] || offene(l.id).length);
+  const L = blaetter();
+  for (const d of DOKUMENTE) {
+    const s = M[d] || {}, b = B[d] ||= {}, h = L[d];
+    for (const k of new Set([...Object.keys(h), ...Object.keys(b), ...Object.keys(s)])) {
+      if (d === 'oft') { const m = Math.max(0, +s[k] || 0), a = +b[k] || 0, l = +h[k] || 0; if (m !== a) { const n = Math.max(0, m + l - a); if (n !== l) { setzeBlatt(d, k, n || undefined); neu = true; } b[k] = m; } continue; }
+      const m = s[k], l = h[k]; let w = l;
+      if (m !== b[k]) {
+        if (l === b[k] || l === undefined) w = m;
+        else if (l !== m) {
+          // Beide haben denselben Eintrag geändert: Beim Zettel gilt die jüngere Änderung, sonst der Server
+          const x = JSON.parse(l), y = m === undefined ? null : JSON.parse(m);
+          if (d !== 'posten') w = m; else if (!y) w = x.an ? l : m;
+          else { const k2 = [...new Set([...(x.k || []), ...(y.k || [])])].sort((p, q) => p - q).slice(-10), v = bewegt(x) > bewegt(y) ? x : y; if (k2.length) v.k = k2; w = JSON.stringify(v); }
+        }
+        if (m === undefined) delete b[k]; else b[k] = m;
+      }
+      if (w !== l) { setzeBlatt(d, k, w); neu = true; }
+      if (d === 'listen' && w !== undefined) listen[k] = JSON.parse(w);
+    }
+  }
+  const ids = Object.keys(listen).sort((x, y) => listen[x].i - listen[y].i || (x < y ? -1 : 1));
+  if (ids.length) { S.listen = ids.map(id => ({id, name: listen[id].name})); for (const id of Object.keys(S.posten)) if (!listen[id]) delete S.posten[id]; }
+  if (!S.listen.some(l => l.id === S.akt)) { S.akt = S.listen[0].id; neu = true; }
+  // Steht etwas auf dem Zettel, darf sein Artikel nicht fehlen
+  for (const l of Object.values(S.posten)) for (const [id, p] of Object.entries(l)) if (p.an && !KAT[id] && !S.eigene[id]) { const a = M.eigene?.[id] || L.eigene[id]; if (a) { S.eigene[id] = JSON.parse(a); neu = true; } }
+  return neu;
+};
+const unterschiede = () => {
+  const L = blaetter(), r = {}; let n = 0;
+  for (const d of DOKUMENTE) for (const k of new Set([...Object.keys(L[d]), ...Object.keys(B[d])])) {
+    const l = L[d][k], b = B[d][k]; if (d === 'oft' ? (+l || 0) === (+b || 0) : l === b) continue;
+    (r[d] ||= {})[k] = d === 'oft' ? {plus: (+l || 0) - (+b || 0)} : l === undefined ? null : l; n++;
+  }
+  return n ? [r, L] : null;
+};
+const schicke = async () => {
+  if (!angemeldet || !verbunden || !geladen || unterwegs) return;
+  // Wartet noch ein neuer Stand, kommt der zuerst dran, sonst überschriebe die App Jüngeres
+  if (stau) return verarbeite();
+  const u = unterschiede(); if (!u) { zuletztGleich = Date.now(); return zeigeTeilen(); }
+  const vorher = B; B = u[1]; unterwegs = true; gesehen = false; stau = null;
+  try { await TEILEN.schreibe(u[0]); merkeBasis(); tFehler = ''; unterwegs = false; verarbeite(); }
+  catch (e) { B = vorher; unterwegs = false; tFehler = e?.code === 'permission-denied' ? 'regeln' : 'senden'; zeigeTeilen(); clearTimeout(schickUhr); schickUhr = setTimeout(schicke, 3e4); }
+};
+const planeSchicken = () => { if (!angemeldet) return; clearTimeout(schickUhr); schickUhr = setTimeout(schicke, 250); };
+// Solange ein Fenster offen ist oder der Finger aufliegt, wartet der neue Stand. Sonst verrutschen die Kacheln beim Tippen
+const verarbeite = () => {
+  if (unterwegs) return; if (!stau) return schicke();
+  if (finger || document.querySelector('dialog[open]:not(#d-teilen)')) return;
+  const M = stau; stau = null; geladen = true;
+  const neu = abgleichen(M); lokalSichern(); merkeBasis();
+  if (neu) { if (ansicht === 'katalog' && !treffer) wohl = wohl.filter(i => !posten()[i]?.an); neuZeichnen(); }
+  schicke();
+};
+const beiStand = (M, {wartet, alt}) => {
+  if (verbunden === alt) { verbunden = !alt; getrenntSeit = alt ? Date.now() : 0; setTimeout(zeigeVerbindung, alt ? 8500 : 0); }
+  if (alt) return; tFehler = '';
+  if (wartet) { gesehen = true; stau = null; return; }
+  if (unterwegs && !gesehen) return;
+  stau = M; verarbeite();
+};
+const lausche = () => { abhoeren?.(); geladen = false; verbunden = false; getrenntSeit = Date.now(); setTimeout(zeigeVerbindung, 8500); abhoeren = TEILEN.horche(beiStand, e => { abhoeren = null; verbunden = false; tFehler = e?.code === 'permission-denied' ? 'regeln' : 'senden'; zeigeTeilen(); }); };
+const trennungHinweis = () => !geteilt() ? '' : angemeldet === false ? ', nicht angemeldet' : angemeldet && !verbunden && Date.now() - getrenntSeit > 8e3 ? ', offline' : '';
+const zeigeVerbindung = () => { if (ansicht === 'liste') { const s = $('#stand'); s.textContent = s.textContent.replace(/, (offline|nicht angemeldet)$/, '') + trennungHinweis(); } zeigeTeilen(); };
+let laedt = null;
+const ladeTeilen = () => laedt ||= new Promise((gut, schlecht) => {
+  const s = document.createElement('script'); s.src = 'teilen.js'; s.onerror = () => { laedt = null; s.remove(); schlecht(new Error('laden')); };
+  s.onload = () => { TEILEN.beiAnmeldung(ja => {
+    angemeldet = ja; if (ja) { try { localStorage.setItem('einkauf-geteilt', '1'); B = JSON.parse(localStorage.getItem(BASIS_SCHLUESSEL)) || null; } catch {} if (B) B = {...leereBasis(), ...B}; lausche(); } else { abhoeren?.(); abhoeren = null; verbunden = false; }
+    zeigeVerbindung(); gut();
+  }); };
+  document.head.append(s);
+});
+const zeigeTeilen = () => {
+  const an = angemeldet === true; $('#dl-teilen').textContent = an ? 'Gemeinsam genutzt' : 'Gemeinsam nutzen'; if (!$('#d-teilen').open) return;
+  $('#dt-form').hidden = an || angemeldet === null; $('#dt-an').hidden = !an;
+  $('#dt-stand').textContent = tFehler === 'regeln' ? 'Firebase lässt diesen Zugang nicht an die Liste. Prüfe die Zugriffsregeln.' : tFehler ? 'Das Abgleichen hat gerade nicht geklappt. Die App versucht es weiter.' : !verbunden ? 'Gerade keine Verbindung. Änderungen gleicht die App ab, sobald du wieder Empfang hast.'
+    : zuletztGleich ? `Alles abgeglichen, zuletzt um ${new Date(zuletztGleich).toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'})} Uhr.` : 'Wird abgeglichen …';
+};
+$('#dl-teilen').onclick = async () => {
+  $('#d-listen').close(); $('#dt-meldung').textContent = ''; $('#d-teilen').showModal(); zeigeTeilen();
+  if (angemeldet === null) { $('#dt-meldung').textContent = 'Wird geladen …'; try { await ladeTeilen(); $('#dt-meldung').textContent = ''; } catch { $('#dt-meldung').textContent = 'Dafür brauchst du eine Internetverbindung.'; } zeigeTeilen(); }
+};
+const FEHLER = {'auth/invalid-credential': 'E-Mail-Adresse oder Passwort stimmt nicht.', 'auth/wrong-password': 'E-Mail-Adresse oder Passwort stimmt nicht.', 'auth/user-not-found': 'E-Mail-Adresse oder Passwort stimmt nicht.', 'auth/invalid-email': 'Die E-Mail-Adresse ist unvollständig.', 'auth/too-many-requests': 'Zu viele Versuche. Warte ein paar Minuten.', 'auth/network-request-failed': 'Gerade keine Verbindung.', 'auth/operation-not-allowed': 'Die Anmeldung mit Passwort ist bei Firebase noch nicht eingeschaltet.'};
+const tMeldung = e => { $('#dt-meldung').textContent = FEHLER[e?.code] || `Das hat nicht geklappt (${e?.code || e?.message || 'unbekannt'}).`; };
+$('#dt-form').onsubmit = async e => {
+  e.preventDefault(); const k = $('#dt-los'); k.disabled = true; $('#dt-meldung').textContent = 'Anmeldung läuft …';
+  try { await TEILEN.anmelden($('#dt-mail').value.trim(), $('#dt-wort').value); $('#dt-wort').value = ''; $('#dt-meldung').textContent = ''; } catch (x) { tMeldung(x); } k.disabled = false;
+};
+$('#dt-vergessen').onclick = async () => { const m = $('#dt-mail').value.trim(); if (!m) { $('#dt-meldung').textContent = 'Trag zuerst deine E-Mail-Adresse ein.'; return; } try { await TEILEN.vergessen(m); $('#dt-meldung').textContent = 'Firebase schickt dir eine E-Mail zum Zurücksetzen. Schau auch im Spam-Ordner nach.'; } catch (x) { tMeldung(x); } };
+$('#dt-ab').onclick = async () => { await TEILEN.abmelden(); try { localStorage.removeItem('einkauf-geteilt'); } catch {} zeigeTeilen(); };
+$('#d-teilen').addEventListener('close', neuZeichnen);
+document.addEventListener('close', () => setTimeout(verarbeite), true);
+addEventListener('pointerdown', () => { finger = true; }, true);
+// Erst nach dem Klick, der auf das Loslassen folgt
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { finger = false; if (stau) verarbeite(); }, 60), true);
+addEventListener('offline', () => { if (angemeldet && verbunden) { verbunden = false; getrenntSeit = Date.now(); setTimeout(zeigeVerbindung, 8500); } });
+const auffrischen = () => { if (!geteilt()) return; if (!laedt) return ladeTeilen().catch(() => {}); if (angemeldet) abhoeren ? TEILEN.auffrischen().catch(() => {}) : lausche(); };
+addEventListener('online', auffrischen);
+let versteckt = 0;
+addEventListener('visibilitychange', () => { if (document.hidden) { versteckt = Date.now(); if (angemeldet) { clearTimeout(schickUhr); schicke(); } } else { finger = false; if (Date.now() - versteckt > 2e4) auffrischen(); } });
+
 /* ---------- Start ---------- */
 $('#sprite').innerHTML = Object.entries(SYMBOLE).map(([k, v]) => `<symbol id="s-${k}" viewBox="0 0 32 32">${v}</symbol>`).join('');
 // Das Lesezeichen für Android übergibt Zutaten in der Adresse: …/#rezept=Text. Auf die Liste kommt erst etwas, wenn du die Vorschau bestätigst
@@ -869,6 +1006,7 @@ const mitgebracht = uebergabe();
 if (location.hash) try { history.replaceState(null, '', location.pathname + location.search); } catch {}
 $('#haupt').textContent = 'Artikel hinzufügen';
 zeigeListe();
+if (geteilt()) ladeTeilen().catch(() => {});
 if (mitgebracht) { zeige('katalog'); oeffneRezept(mitgebracht); }
 if (location.hostname.endsWith('github.io')) {
   navigator.serviceWorker?.register('sw.js').catch(() => {});

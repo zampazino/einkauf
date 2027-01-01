@@ -129,6 +129,7 @@
   <h2 id="dl-t">Listen</h2>
   <div id="dl-liste"></div>
   <form id="dl-neu"><input id="dl-name" autocomplete="off" maxlength="30" placeholder="Neue Liste" aria-label="Name der neuen Liste"><button class="rund" aria-label="Liste anlegen">+</button></form>
+  <button type="button" id="dl-teilen" class="leise breit">Gemeinsam nutzen</button>
   <h3 id="dl-diese"></h3>
   <div class="menue">
     <button type="button" id="dl-um">Umbenennen</button>
@@ -146,6 +147,24 @@
     <li>Lange auf eine Empfehlung drücken blendet sie dauerhaft aus.</li>
   </ul></details>
   <form method="dialog"><button class="gelb breit">Fertig</button></form>
+</dialog>
+
+<dialog id="d-teilen" aria-labelledby="dt-t">
+  <h2 id="dt-t">Gemeinsam nutzen</h2>
+  <form id="dt-form" hidden>
+    <p>Melde dich an. Danach haben alle angemeldeten Handys dieselben Listen, Artikel und Angebote.</p>
+    <label for="dt-mail">E-Mail-Adresse</label><input id="dt-mail" type="email" autocomplete="username" autocapitalize="none" required>
+    <label for="dt-wort">Passwort</label><input id="dt-wort" type="password" autocomplete="current-password" required>
+    <button id="dt-los" class="gelb breit">Anmelden</button>
+    <button type="button" id="dt-vergessen">Passwort vergessen</button>
+  </form>
+  <div id="dt-an" hidden>
+    <p>Dieses Handy ist angemeldet. Änderungen erscheinen sofort auch auf den anderen.</p>
+    <p id="dt-stand" role="status"></p>
+    <button type="button" id="dt-ab" class="leise breit">Abmelden</button>
+  </div>
+  <p id="dt-meldung" role="status"></p>
+  <form method="dialog"><button class="leise breit">Schließen</button></form>
 </dialog>
 
 <dialog id="d-ordnung" aria-labelledby="do-t">

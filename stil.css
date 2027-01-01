@@ -166,3 +166,5 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .rz .ring{flex:none;width:28px;height:28px;border-radius:50%;border:2.5px solid light-dark(var(--aub),#B99AC6);display:grid;place-items:center;color:light-dark(var(--aub),#E6D5EC)}.rz .ring svg{width:16px;height:16px;stroke-width:3}
 .rz.an{background:light-dark(color-mix(in oklab,var(--f) 30%,#fff),color-mix(in oklab,var(--f) 42%,#19111D))}.rz.an .t span{color:light-dark(#4A3850,#DACDE0)}.rz.an .ring{background:var(--aub);border-color:var(--aub);color:#fff}
 #dr-los:disabled{opacity:.5}
+#dl-teilen{margin-top:16px}#d-teilen p{margin:8px 0 12px;line-height:1.4}#d-teilen .breit{margin-top:12px}#dt-meldung:empty{display:none}#dt-stand{color:var(--leise)}
+#dt-vergessen{display:block;min-height:44px;margin:4px auto 0;padding:0 16px;font-weight:600;text-decoration:underline;text-underline-offset:3px;color:var(--ink)}
