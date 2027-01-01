@@ -562,7 +562,7 @@ const SORTEN = [
   ["sekt","getraenke","bottle-with-popping-cork","Prosecco|Champagner|Crémant|Cava|Alkoholfreier Sekt|Secco"],
   ["","getraenke","cocktail-glass","Aperol|Campari|Martini|Gin|Wodka|Rum|Likör|Whisky|Whiskey|Tequila|Schnaps|Obstler|Williamsbirne|Grappa|Limoncello|Eierlikör|Ouzo|Raki|Cognac|Weinbrand|Jägermeister|Baileys|Amaretto|Wermut|Hugo|Kirschwasser|Sherry|Korn|Pimms"],
   ["pizza","tk","pizza","Pizza Salami|Pizza Margherita|Pizza Speciale|Flammkuchen|Pizzabrötchen|Tiefkühlbaguette|Bistro-Baguettes|Piccolinis|Pizza Tonno|Pizza Funghi|Lasagne|Tiefkühllasagne"],
-  ["pommes","tk","french-fries","Kroketten|Rösti|Reibekuchen|Wedges|Kartoffelecken|Ofenpommes|Süßkartoffelpommes|Backofenpommes|Kartoffeltaschen|Bratkartoffeln"],
+  ["pommes","tk","french-fries","Kroketten|Rösti|Reibekuchen|Wedges|Kartoffelecken|Ofenpommes|Süßkartoffelpommes|Backofenpommes|Kartoffeltaschen|Bratkartoffeln|Golden Longs|Frites|Country Potatoes|McCain"],
   ["eis","tk","soft-ice-cream","Vanilleeis|Schokoeis|Schokoladeneis|Erdbeereis|Magnum|Cornetto|Wassereis|Stieleis|Fruchteis|Sorbet|Ben & Jerry's|Eis am Stiel|Fürst-Pückler-Eis|Capri-Eis|Calippo|Eistorte"],
   ["tk-gemuese","tk","beutel-5b8fd6-broccoli","Tiefkühl-Brokkoli|Buttergemüse|Kaisergemüse|Pfannengemüse|Suppengemüse|Gemüsepfanne|TK-Rosenkohl|TK-Bohnen|TK-Blumenkohl|Tiefkühlkost"],
   ["tk-spinat","tk","karton-4c8a4a-leafy-green","Blubb-Spinat|TK-Blattspinat"],

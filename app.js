@@ -35,7 +35,9 @@ if (S.angebote?.rewe && !Array.isArray(S.angebote.rewe)) S.angebote.rewe = [S.an
 const FARBE = Object.fromEntries(ABTEILUNGEN.map(a => [a.id, a.farbe]));
 const ABT = Object.fromEntries(ABTEILUNGEN.map(a => [a.id, a]));
 const KAT = Object.fromEntries(ARTIKEL.map(a => [a.id, a]));
-const artikel = id => { const a = KAT[id] || S.eigene[id]; return a && {...a, abt: S.abt[id] || a.abt, sym: S.bild[id] ?? a.sym}; };
+// Bild und Abteilung eines Angebots merkt sich die App unter seinem Namen, denn die nächste Aktion ist ein neuer Eintrag
+const nachN = name => 'n:' + norm(name);
+const artikel = id => { const a = KAT[id] || S.eigene[id], n = a?.angebot && nachN(a.name); return a && {...a, abt: S.abt[id] || S.abt[n] || a.abt, sym: S.bild[id] ?? S.bild[n] ?? a.sym}; };
 const alle = () => [...ARTIKEL, ...Object.values(S.eigene).filter(a => !a.angebot)].map(a => artikel(a.id));
 const ordnung = () => { const o = (S.ordnung || []).filter(i => ABT[i]); return [...o, ...ABTEILUNGEN.map(a => a.id).filter(i => !o.includes(i))]; };
 const posten = () => S.posten[S.akt] ||= {};
@@ -53,7 +55,7 @@ const BEKANNT = [...ARTIKEL.flatMap(a => [a.name, ...(a.auch || [])].map(x => ({
 // Kurze Sorten wie „Ente“ oder „Rum“ stecken zufällig in anderen Wörtern, sie zählen nur allein
 const ENDEN = BEKANNT.filter(x => x.n.length > 4 || KAT[x.art]?.name && norm(KAT[x.art].name) === x.n || KAT[x.art]?.auch?.some(y => norm(y) === x.n));
 const VOLL = new Map([...BEKANNT].reverse().flatMap(x => [[x.s, x], [x.n, x]])), MEHRWORT = BEKANNT.filter(x => /[\s-]/.test(x.n)).sort((a, b) => b.n.length - a.n.length);
-const MARKEN = new Set('zewa tempo nivea milka haribo colgate elmex persil ariel somat finish frosch sagrotan kerrygold rama becel lindt katjes pampers hakle kleenex lenor pril fairy whiskas sheba felix leibniz nesquik ovomaltine maggi mondamin tuc corny actimel activia monte salakis exquisa almette buko geramont bresso boursin gerolsteiner volvic oatly philadelphia pringles tesa uhu fit mars oreo dany manner orbit nutella'.split(' '));
+const MARKEN = new Set('zewa tempo nivea milka haribo colgate elmex persil ariel somat finish frosch sagrotan kerrygold rama becel lindt katjes pampers hakle kleenex lenor pril fairy whiskas sheba felix leibniz nesquik ovomaltine maggi mondamin tuc corny actimel activia monte salakis exquisa almette buko geramont bresso boursin gerolsteiner volvic oatly philadelphia pringles tesa uhu fit mars oreo dany manner orbit nutella mccain'.split(' '));
 const einordnen = name => {
   const n = norm(name);
   const nimm = x => ({abt: x.abt, sym: x.sym, art: x.art || undefined, wort: x.s}), ganz = VOLL.get(n) || VOLL.get(stamm(n)); if (ganz) return nimm(ganz);
@@ -287,7 +289,7 @@ const KREUZ = '<svg viewBox="0 0 24 24" class="z"><path d="M12 5v14M5 12h14"/></
 const angeboteAller = () => [...(typeof ABRUF === 'undefined' ? [] : ABRUF.liste), ...(S.angebote?.rewe || []).flatMap(a => a.liste.map(x => ({...x, ab: a.ab, bis: a.bis})))];
 const quelle = () => angeboteAller().filter(x => x.bis >= heute() && (markt === 'alle' || x.m === markt));
 const spaeter = x => x.ab > sonntag();
-const gueltig = () => quelle().filter(x => spaeter(x) === (woche === 'danach')).map(x => ({...x, id: angebotId(x), name: x.n, ...einsortieren(x)}));
+const gueltig = () => quelle().filter(x => spaeter(x) === (woche === 'danach')).map(x => ({...x, id: angebotId(x), name: x.n, ...einsortieren(x)})).map(x => { const n = nachN(x.n); return S.bild[n] == null && !S.abt[n] ? x : {...x, sym: S.bild[n] ?? x.sym, abt: S.abt[n] || x.abt}; });
 // Empfohlen: Grundnahrungsmittel und Dinge des täglichen Bedarfs. [Abteilung, Muster, gemeinsamer Name für gleich teure Sorten]
 const BASIS = [['obst', /äpfel|(?<!granat)apfel|banane|birne|orange|mandarine|clementine|zitrone|traube|erdbeer|heidelbeer|himbeer|kiwi|avocado|tomate|gurke|(?<!kirsch)paprika|karotte|möhre|kartoffel|zwiebel|lauch|porree|knoblauch|(kopf|eisberg|römer|feld|romana)-?salat|romana|br[oc]+k?[ck]*oli|blumenkohl|zucchini|champignon|spinat|kohlrabi|suppengrün/i],
   ['brot', /brot|brötchen|toast|baguette|semmel/i], ['fleisch', /hackfleisch|(hähnchen|puten|geflügel)-?\s?(brust|innen)-?filet|schweine-?schnitzel|gulasch\b|kochschinken|wiener(?! art)|salam[ei]|aufschnitt|(?<!schwein[- ])lachsfilet|räucherlachs|bio-lachs/i],
@@ -518,6 +520,8 @@ $('#dh-text').oninput = () => {
 $('#d-holen').addEventListener('close', () => { if (ansicht === 'angebote') zeigeAngebote(); });
 // Früher Eingetipptes, das die App inzwischen kennt, bekommt Bild und Abteilung nachträglich
 for (const a of Object.values(S.eigene)) if (!a.angebot && a.abt === 'sonst' && !a.sym && !S.abt[a.id] && VOLL.has(norm(a.name))) Object.assign(a, einordnen(a.name));
+// Schon früher gewählte Bilder und Abteilungen von Angeboten gelten ebenfalls für den Namen
+for (const a of Object.values(S.eigene)) if (a.angebot) for (const o of [S.bild, S.abt]) if (o[a.id] != null) o[nachN(a.name)] ??= o[a.id];
 // Erledigte oder entfernte Angebote nach einem Tag vergessen
 for (const [id, a] of Object.entries(S.eigene)) if (a.angebot && !Object.values(S.posten).some(l => l[id] && (l[id].an || l[id].g > Date.now() - 864e5))) { delete S.eigene[id]; delete S.abt[id]; delete S.bild[id]; for (const l of Object.values(S.posten)) delete l[id]; }
 
@@ -635,7 +639,7 @@ $('#d-artikel .menge').addEventListener('click', e => {
 });
 $('#da-einheiten').addEventListener('click', e => { if (e.target.tagName !== 'BUTTON') return; const {n, e: alt} = messe($('#da-menge').value), neu = e.target.textContent, klein = /^(g|ml)$/;
   setzeMenge(alt === neu || MEHRZAHL[neu] === alt ? fasse(n, '') : fasse(n == null || klein.test(neu) !== klein.test(alt) && (klein.test(neu) || klein.test(alt)) ? (neu === 'g' ? 500 : 1) : n, neu)); });
-$('#da-abt').onchange = e => { S.abt[dran] = e.target.value; if ((KAT[dran] || S.eigene[dran]).abt === e.target.value) delete S.abt[dran]; sichern(); };
+$('#da-abt').onchange = e => { S.abt[dran] = e.target.value; if ((KAT[dran] || S.eigene[dran]).abt === e.target.value) delete S.abt[dran]; const a = S.eigene[dran]; if (a?.angebot) S.abt[nachN(a.name)] = e.target.value; sichern(); };
 // Verschieben zählt nicht als Kauf. Menge und Notiz ziehen mit
 $('#da-liste').onchange = e => {
   const id = dran, ziel = S.posten[e.target.value] ||= {}, p = posten()[id], vorher = ziel[id] && {...ziel[id]}, da = ziel[id]?.an ? ziel[id] : null, name = S.listen.find(l => l.id === e.target.value).name;
@@ -666,7 +670,7 @@ const zeigeBilder = () => {
 };
 $('#da-bild').onclick = $('#da-bildtext').onclick = () => { $('#db-suche').value = ''; zeigeBilder(); $('#d-bild').showModal(); $('#d-bild').scrollTop = 0; $('#db-t').tabIndex = -1; $('#db-t').focus({preventScroll: true}); };
 $('#db-suche').oninput = zeigeBilder;
-$('#db-gitter').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; S.bild[dran] = b.dataset.b; sichern(); zeigeBild(); $('#d-bild').close(); };
+$('#db-gitter').onclick = e => { const b = e.target.closest('[data-b]'); if (!b) return; S.bild[dran] = b.dataset.b; const a = S.eigene[dran]; if (a?.angebot) S.bild[nachN(a.name)] = b.dataset.b; sichern(); zeigeBild(); $('#d-bild').close(); };
 
 /* ---------- Dialog Listen ---------- */
 let umbenennen = false, sicher = '';
