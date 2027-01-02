@@ -1,7 +1,7 @@
-const ABRUF = {"stand":"2027-01-01T05:15:58.537Z","liste":[
-{"m":"aldi","n":"Paprika-Mix","g":"500 g","p":1.59,"a":2.19,"t":"Gemüse - Paprika","ab":"2026-12-28","bis":"2027-01-02"},
-{"m":"aldi","n":"Romatomaten","g":"500 g","p":1.11,"a":1.39,"t":"Gemüse - Tomaten","ab":"2026-12-28","bis":"2027-01-02"},
+const ABRUF = {"stand":"2027-01-02T04:59:52.714Z","liste":[
 {"m":"aldi","n":"Raclette-Kartoffeln","g":"1,5 kg","p":1.39,"a":2.29,"t":"Gemüse - Kartoffeln","ab":"2026-12-28","bis":"2027-01-02"},
+{"m":"aldi","n":"Romatomaten","g":"500 g","p":1.11,"a":1.39,"t":"Gemüse - Tomaten","ab":"2026-12-28","bis":"2027-01-02"},
+{"m":"aldi","n":"Paprika-Mix","g":"500 g","p":1.59,"a":2.19,"t":"Gemüse - Paprika","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Der Große Bauer","g":"250 g","p":0.39,"a":0.99,"t":"Joghurts/Quark - Joghurt Frucht","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Veganer Schinken-Spicker","b":"Rügenwalder Mühle","g":"80 g","p":1.11,"a":1.59,"t":"Gekühltes verzehrfertiges Fleisch/Fleisc - Fleischersatzprodukte","ab":"2026-12-28","bis":"2027-01-02"},
 {"m":"aldi","n":"Orangen-Nektar","b":"Rio D’Oro","g":"1,5 l","p":1.19,"a":1.39,"t":"Fruchtsäfte/Sirupe - Fruchtsäfte (Säfte Nektar)","ab":"2026-12-28","bis":"2027-01-02"},
